@@ -21,6 +21,7 @@ enum Method {
   YAPE
   PLIN
   CARD
+  CASH
 }
 enum PaymentStatus {
   PENDING
@@ -242,6 +243,7 @@ enum SpaceState {
   LIBRE
   OCUPADO
   RESERVADO
+  MANTENIMIENTO
 }
 enum PriceType {
   FIJO_POR_HORA
@@ -257,6 +259,7 @@ model ParkingSpace {
   techo SpaceRoof
   ubicacion SpaceLocation
   estado SpaceState @default(LIBRE)
+  cargaEv Boolean @default(false)
   precioHoraOverride Decimal? @db.Decimal(10,2)
   reservations Reservation[]
   priceHistory PriceHistory[]

@@ -6,7 +6,7 @@ const roofs=['CON_TECHO','SIN_TECHO'];
 const locations=['INTERIOR','EXTERIOR'];
 const modes=['FIJO_POR_HORA','PORCENTAJE','MONTO_EXTRA'];
 const days=['LUN','MAR','MIE','JUE','VIE','SAB','DOM'];
-type Space={id:string;codigo:string;tipo:string;techo:string;ubicacion:string;estado:string;precioHoraOverride:string|null};
+type Space={id:string;codigo:string;tipo:string;techo:string;ubicacion:string;estado:string;cargaEv:boolean;precioHoraOverride:string|null};
 type Rule={id:string;nombre:string;prioridad:number;aplicaA_tipo:string|null;aplicaA_techo:string|null;aplicaA_ubicacion:string|null;tipoPrecio:string;valor:string;horarioInicio:string|null;horarioFin:string|null;diasSemana:string[];fechaInicio:string|null;fechaFin:string|null;estaActiva:boolean};
 type Event={id:string;name:string;start:string;end:string;multiplicador:string;estaActivo:boolean};
 type Quote={precioPorHora:number;precioTotal:number;desglose:string[];totalCents:number};
@@ -32,7 +32,7 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     e.preventDefault();
     const f=new FormData(e.currentTarget), str=(k:string)=>String(f.get(k)??''), nullable=(k:string)=>str(k)||null, num=(k:string)=>Number(str(k)), optionalNum=(k:string)=>str(k)?num(k):null, dt=(k:string)=>str(k)?iso(str(k)):null;
     if(action==='prices'){void save(action,Object.fromEntries(flags.map(([k],i)=>[k,i<3?num(k):optionalNum(k)])));return;}
-    if(action==='space'){void save(action,{id:space?.id,codigo:str('codigo'),tipo:str('tipo'),techo:str('techo'),ubicacion:str('ubicacion'),estado:str('estado'),precioHoraOverride:optionalNum('precioHoraOverride')},()=>setSpace(undefined));return;}
+    if(action==='space'){void save(action,{id:space?.id,codigo:str('codigo'),tipo:str('tipo'),techo:str('techo'),ubicacion:str('ubicacion'),estado:str('estado'),cargaEv:f.has('cargaEv'),precioHoraOverride:optionalNum('precioHoraOverride')},()=>setSpace(undefined));return;}
     if(action==='rule'){void save(action,{id:rule?.id,nombre:str('nombre'),prioridad:num('prioridad'),aplicaA_tipo:nullable('tipo'),aplicaA_techo:nullable('techo'),aplicaA_ubicacion:nullable('ubicacion'),tipoPrecio:str('tipoPrecio'),valor:num('valor'),horarioInicio:nullable('horarioInicio'),horarioFin:nullable('horarioFin'),diasSemana:f.getAll('dias'),fechaInicio:dt('inicio'),fechaFin:dt('fin'),estaActiva:rule?.estaActiva??true},()=>setRule(undefined));return;}
     void save(action,{nombreEvento:str('nombre'),fechaInicio:dt('inicio'),fechaFin:dt('fin'),multiplicador:num('multiplicador')});
   }
@@ -48,13 +48,14 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     {lot&&<>
     <h3>Plantillas rápidas</h3><div className="actions">{[['basic','Básica Ayacucho'],['premium','Centro Premium'],['moto','Solo Motos']].map(([template,label])=><button key={template} disabled={busy} onClick={()=>void save('template',{template})}>{label}</button>)}</div>
     <details><summary>Tarifas base</summary><form key={version} className="form price-grid" onSubmit={e=>submit(e,'prices')}>{flags.map(([name,label],i)=><label key={name}>{label} · S/<input name={name} type="number" min="0" max="100000" step=".01" required={i<3} defaultValue={lot[name]??(i<2?lot.baseCents/100:i===2?0:undefined)}/></label>)}<button className="primary" disabled={busy}>Guardar tarifas</button></form></details>
-    <h3>Espacios</h3><div className="actions">{lot.spaces.map(s=><button key={s.id} onClick={()=>setSpace(s)}>{s.codigo} · {s.estado.toLowerCase()}{s.precioHoraOverride!==null?' · '+sol(Math.round(Number(s.precioHoraOverride)*100)):''}</button>)}<button onClick={()=>setSpace(null)}>Agregar espacio</button></div>
+    <h3>Espacios</h3><div className="bay-grid">{lot.spaces.map(s=><button className="bay" data-state={s.estado==='MANTENIMIENTO'?'maintenance':s.estado==='OCUPADO'?'occupied':s.estado==='RESERVADO'?'reserved':s.cargaEv?'ev':'free'} key={s.id} onClick={()=>setSpace(s)}><strong>{s.codigo}</strong><small>{s.estado.toLowerCase()}{s.cargaEv?' · EV':''}</small>{s.precioHoraOverride!==null&&<small className="mono">{sol(Math.round(Number(s.precioHoraOverride)*100))}/hr</small>}</button>)}</div><div className="actions"><button onClick={()=>setSpace(null)}>Agregar espacio</button></div>
     {space!==undefined&&<form key={space?.id??'new'} className="form price-grid" onSubmit={e=>submit(e,'space')}>
       <label>Código<input name="codigo" required maxLength={30} defaultValue={space?.codigo}/></label>
       <label>Tipo<select name="tipo" defaultValue={space?.tipo}>{choices(types)}</select></label>
       <label>Techo<select name="techo" defaultValue={space?.techo}>{choices(roofs)}</select></label>
       <label>Ubicación<select name="ubicacion" defaultValue={space?.ubicacion}>{choices(locations)}</select></label>
-      <label>Estado manual<select name="estado" defaultValue={space?.estado}>{choices(['LIBRE','OCUPADO','RESERVADO'])}</select></label>
+      <label>Estado manual<select name="estado" defaultValue={space?.estado}>{choices(['LIBRE','OCUPADO','RESERVADO','MANTENIMIENTO'])}</select></label>
+      <label className="inline"><input type="checkbox" name="cargaEv" defaultChecked={space?.cargaEv}/> Carga EV</label>
       <label>Precio individual por hora · S/<input name="precioHoraOverride" type="number" min="0" step=".01" placeholder="Usar reglas" defaultValue={space?.precioHoraOverride??''}/></label>
       <button className="primary" disabled={busy}>Guardar espacio</button><button type="button" onClick={()=>setSpace(undefined)}>Cerrar</button>
     </form>}

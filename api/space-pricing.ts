@@ -17,7 +17,7 @@ export const ruleInput=z.object({
   .refine(v=>!!v.fechaInicio===!!v.fechaFin&&(!v.fechaInicio||+v.fechaFin!>+v.fechaInicio),'Completa un intervalo de fechas válido');
 
 export const lotPrices=z.object({precioBaseAuto:money,precioBaseMoto:money,precioMinimoReserva:money,precioDiaCompleto:money.nullable(),precioMensual:money.nullable()});
-export const spaceInput=z.object({codigo:z.string().trim().min(1).max(30),tipo:z.nativeEnum(SpaceType),techo:z.nativeEnum(SpaceRoof),ubicacion:z.nativeEnum(SpaceLocation),estado:z.nativeEnum(SpaceState).default('LIBRE'),precioHoraOverride:money.nullable().default(null)});
+export const spaceInput=z.object({codigo:z.string().trim().min(1).max(30),tipo:z.nativeEnum(SpaceType),techo:z.nativeEnum(SpaceRoof),ubicacion:z.nativeEnum(SpaceLocation),estado:z.nativeEnum(SpaceState).default('LIBRE'),cargaEv:z.boolean().optional(),precioHoraOverride:money.nullable().default(null)});
 export const eventInput=z.object({nombreEvento:z.string().trim().min(1).max(80),fechaInicio:date,fechaFin:date,multiplicador:z.number().min(.1).max(10),estaActivo:z.boolean().default(true)}).refine(v=>+v.fechaFin>+v.fechaInicio);
 export const quoteInput=z.object({parkingSpaceId:z.string().uuid(),fechaInicio:date,duracionHoras:z.coerce.number().min(1/60).max(24)});
 export const templates={
@@ -85,7 +85,7 @@ export class PricingService {
   }
   async list(lot:ParkingLot,start:Date,end:Date,free:number){
     const spaces=await this.db.parkingSpace.findMany({where:{parkingLotId:lot.id},orderBy:{codigo:'asc'}});
-    const quotes=await Promise.all(spaces.map(async s=>({id:s.id,codigo:s.codigo,tipo:s.tipo,techo:s.techo,ubicacion:s.ubicacion,
+    const quotes=await Promise.all(spaces.map(async s=>({id:s.id,codigo:s.codigo,tipo:s.tipo,techo:s.techo,ubicacion:s.ubicacion,estado:s.estado,cargaEv:s.cargaEv,
       available:free>0&&await spaceFree(this.db,s,start,end),quote:await this.calculate(this.db,lot,s,start,(+end-+start)/hour)
     })));
     return quotes;
