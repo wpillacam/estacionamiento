@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 import { z } from 'zod';
 import { authorized, checkout, count, Db, Direction, ensure, hash, hour, interval, live, local, lock, minute, Parking, parse, phone, plate, secret, walking, date } from './domain';
 import { PricingService, spaceFree } from './space-pricing';
+import { OwnerAccess } from './platform';
 
 @WebSocketGateway()
 export class Updates {
@@ -210,13 +211,11 @@ export class ReservationController {
 
 @Controller('ops')
 export class OwnerController {
-  constructor(private parking:Parking,private updates:Updates){}
+  constructor(private parking:Parking,private updates:Updates,private access:OwnerAccess){}
   private get db(){return this.parking.db;}
-  private ownerKey(key:string){authorized(key,process.env.OWNER_KEY);}
   @Get('owner')
   async dashboard(@Headers('x-ops-key') key:string){
-    this.ownerKey(key);
-    const ownerId=process.env.OWNER_ID??'demo-owner', now=new Date(), lima=local(now);
+    const ownerId=await this.access.ownerId(key), now=new Date(), lima=local(now);
     const today=Date.UTC(lima.getUTCFullYear(),lima.getUTCMonth(),lima.getUTCDate())+5*hour;
     const week=today-((lima.getUTCDay()+6)%7)*24*hour;
     const month=Date.UTC(lima.getUTCFullYear(),lima.getUTCMonth(),1)+5*hour;
@@ -232,10 +231,10 @@ export class OwnerController {
   }
   @Post('owner/:id/:action')
   async owner(@Headers('x-ops-key') key:string,@Param('id') id:string,@Param('action') action:string,@Body() body:unknown){
-    this.ownerKey(key);
+    const ownerId=await this.access.ownerId(key);
     const result=await this.db.$transaction(async tx=>{
       const lot=await lock(tx,id);
-      ensure(lot.ownerId===(process.env.OWNER_ID??'demo-owner'),'Cochera sin acceso');
+      ensure(lot.ownerId===ownerId,'Cochera sin acceso');
       if(action==='adjust'){
         const occupied=parse(z.object({occupied:z.number().int().min(0).max(lot.capacity)}),body).occupied;
         await tx.parkingLot.update({where:{id},data:{manualAdjustment:occupied-lot.entries+lot.exits}});

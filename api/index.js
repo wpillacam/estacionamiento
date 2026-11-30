@@ -2,6 +2,7 @@ const { createApp } = require('../build/main.js');
 
 let application;
 module.exports = async function handle(req, res) {
+  res.setHeader('Cache-Control','private, no-store');
   const connection = process.env.WARIPARK_DATABASE_URL;
   if (!connection) {
     res.statusCode = 503;
@@ -16,7 +17,6 @@ module.exports = async function handle(req, res) {
     url.searchParams.delete('__wariparkPath');
     req.url = '/api/' + path.split('/').map(encodeURIComponent).join('/') + url.search;
   }
-  res.setHeader('Cache-Control','private, no-store');
   application ??= createApp().catch(error => {
     application = undefined;
     throw error;

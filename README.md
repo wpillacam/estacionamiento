@@ -105,3 +105,14 @@ Vercel sirve el frontend de Vite y enruta las solicitudes de /api a una función
 Cada compilación de producción con ese secreto aplica las migraciones de Prisma pendientes. La base se inicializa con sus tablas y sin datos de demostración. Si se necesita inventario ficticio para probar, cárgalo explícitamente en un entorno de demo. Configura OWNER_KEY y ADMIN_KEY como secretos independientes para habilitar los paneles correspondientes.
 
 En Vercel, la interfaz consulta la API cada 30 segundos. Docker mantiene Socket.IO y el programador en segundo plano. Las alertas automáticas y el mantenimiento periódico todavía necesitan un programador en el despliegue de Vercel.
+
+## Administración de WariPark
+
+La sección **Administración** requiere la clave de servidor `PLATFORM_ADMIN_KEY`. Define un valor aleatorio como secreto en Production en Vercel y vuelve a desplegar para aplicar la migración. En Docker local, añade el valor al archivo ignorado `.env` y recrea el servicio `app`.
+
+1. Ingresa a **Administración**, crea el cliente y guarda su clave individual por un canal seguro.
+2. En **Cocheras**, registra ubicación, capacidad, tarifa y horario. Guarda como borrador mientras verificas los datos. Activa **Visible en el catálogo** para publicar.
+3. En **Suscripción comercial**, registra el plan, el estado, la cuota en soles y la renovación. Este registro es manual. Los planes mensuales de conductores siguen en su flujo habitual.
+4. El cliente ingresa por **Dueños** con su clave individual. Desde su perfil puedes suspender el acceso o renovar la clave. La renovación invalida la clave anterior.
+
+Los accesos mediante `OWNER_KEY` funcionan para el propietario configurado con `OWNER_ID` mientras ese dueño no se incorpore como cliente en Administración. Al incorporarlo, usa la clave individual. El indicador de cuotas pactadas resume planes marcados activos y los pagos de reservas siguen siendo simulados.

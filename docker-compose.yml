@@ -22,6 +22,7 @@ services:
       OWNER_ID: demo-owner
       OWNER_KEY: ${OWNER_KEY:-demo-owner-local}
       ADMIN_KEY: ${ADMIN_KEY:-demo-city-local}
+      PLATFORM_ADMIN_KEY: ${PLATFORM_ADMIN_KEY:-}
       DEMO_SENSOR_KEY: ${DEMO_SENSOR_KEY:-demo-iot-local}
       DEMO_HISTORY: ${DEMO_HISTORY:-true}
     ports:

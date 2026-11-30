@@ -5,13 +5,14 @@ import { join } from 'node:path';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Db, Parking } from './domain';
 import { AccountsController } from './accounts';
+import { OwnerAccess, PlatformController } from './platform';
 import { PricingService } from './space-pricing';
 import { SpacePricingController } from './space-routes';
 import { CatalogController, IoTController, OwnerController, ReservationController, Updates } from './routes';
 
 @Module({
-  controllers:[CatalogController,IoTController,ReservationController,OwnerController,AccountsController,SpacePricingController],
-  providers:[Db,Parking,Updates,PricingService]
+  controllers:[CatalogController,IoTController,ReservationController,OwnerController,AccountsController,SpacePricingController,PlatformController],
+  providers:[Db,Parking,Updates,PricingService,OwnerAccess]
 })
 class AppModule {}
 

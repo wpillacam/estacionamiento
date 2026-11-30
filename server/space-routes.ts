@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { authorized, ensure, hour, interval, lock, Parking, parse } from './domain';
+import { ensure, hour, interval, lock, Parking, parse } from './domain';
 import { eventInput, lotPrices, PricingService, quoteInput, ruleInput, spaceInput, templates } from './space-pricing';
 import { Updates } from './routes';
+import { OwnerAccess } from './platform';
 
 @Controller('space-pricing')
 export class SpacePricingController {
-  constructor(private parking:Parking,private pricing:PricingService,private updates:Updates){}
+  constructor(private parking:Parking,private pricing:PricingService,private updates:Updates,private access:OwnerAccess){}
   @Get(':id/spaces')
   async spaces(@Param('id') id:string,@Query() query:unknown){
     const {start,end}=parse(interval,query);
@@ -24,13 +25,9 @@ export class SpacePricingController {
     const q=parse(quoteInput,query);
     return this.pricing.calcularPrecio(id,q.parkingSpaceId,q.fechaInicio,q.duracionHoras);
   }
-  private auth(key:string){
-    authorized(key,process.env.OWNER_KEY);
-    return process.env.OWNER_ID??'demo-owner';
-  }
   @Get(':id/manage')
   async manage(@Param('id') id:string,@Headers('x-ops-key') key:string,@Query('history') history?:string){
-    const ownerId=this.auth(key);
+    const ownerId=await this.access.ownerId(key);
     const lot=await this.parking.db.parkingLot.findFirst({where:{id,ownerId},include:{
       pricingRules:{orderBy:[{prioridad:'desc'},{nombre:'asc'}]},spaces:{orderBy:{codigo:'asc'}},
       events:{where:{multiplicador:{not:null}},orderBy:{start:'desc'}}
@@ -43,7 +40,7 @@ export class SpacePricingController {
   }
   @Post(':id/manage/:action')
   async mutate(@Param('id') id:string,@Param('action') action:string,@Body() body:unknown,@Headers('x-ops-key') key:string){
-    const ownerId=this.auth(key);
+    const ownerId=await this.access.ownerId(key);
     const db=this.parking.db;
     const target=parse(z.object({id:z.string().uuid().optional()}),body);
     const result=await db.$transaction(async tx=>{

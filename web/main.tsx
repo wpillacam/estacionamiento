@@ -1,5 +1,5 @@
 import {createRoot} from 'react-dom/client';
-import {Banknote, CalendarDays, CarFront, ChevronRight, Clock3, CreditCard, LocateFixed, MapPin, MapPinned, ScanLine, Search, SlidersHorizontal, Smartphone, SquareParking, Ticket, TowerControl, X, Zap} from 'lucide-react';
+import {Banknote, CalendarDays, CarFront, ChevronRight, Clock3, CreditCard, LocateFixed, MapPin, MapPinned, ScanLine, Search, ShieldCheck, SlidersHorizontal, Smartphone, SquareParking, Ticket, TowerControl, X, Zap} from 'lucide-react';
 import {useEffect,useState,lazy,Suspense,useMemo,useRef, type FormEvent} from 'react';
 import {create} from 'zustand';
 import {persist} from 'zustand/middleware';
@@ -8,6 +8,7 @@ import {api,Booking,Lot,sol,iso,localInput,displayTime,post,message,nav,destinat
 import './style.css';
 const MapView=lazy(()=>import('./map'));
 const Ops=lazy(()=>import('./ops'));
+const PlatformAdmin=lazy(()=>import('./platform-admin'));
 interface SpaceQuote { estado?:string; cargaEv?:boolean; id:string; codigo:string; tipo:string; techo:string; ubicacion:string; available:boolean; quote:Lot['quote']&{precioPorHora:number;desglose:string[]} }
 const spaceLabel=(s:SpaceQuote)=>s.tipo.toLowerCase()+' '+(s.techo==='CON_TECHO'?'con techo':'sin techo');
 const zones=[
@@ -15,7 +16,7 @@ const zones=[
   {id:'wari',name:'Nivel 2 • Ejecutivo Wari',match:(s:SpaceQuote)=>!s.cargaEv&&s.ubicacion==='INTERIOR'},
   {id:'ev',name:'Zona EV • Carga Rápida',match:(s:SpaceQuote)=>!!s.cargaEv}
 ];
-const navItems=[{name:'Buscar',Icon:MapPinned},{name:'Mi reserva',Icon:Ticket},{name:'Mi carro',Icon:CarFront},{name:'Dueños',Icon:SlidersHorizontal},{name:'Ciudad',Icon:TowerControl}];
+const navItems=[{name:'Buscar',Icon:MapPinned},{name:'Mi reserva',Icon:Ticket},{name:'Mi carro',Icon:CarFront},{name:'Dueños',Icon:SlidersHorizontal},{name:'Ciudad',Icon:TowerControl},{name:'Administración',Icon:ShieldCheck}];
 const payments=[{value:'YAPE',title:'Yape',Icon:Smartphone},{value:'PLIN',title:'Plin',Icon:Smartphone},{value:'CARD',title:'Tarjeta POS',Icon:CreditCard},{value:'CASH',title:'Efectivo',Icon:Banknote}];
 function HoldTimer({until}:{until:string}){
   const [now,setNow]=useState(Date.now);
@@ -168,6 +169,7 @@ function App(){
     <div className="map-box"><Suspense fallback={fallback}><MapView lots={visible} target={target} select={select} selected={selected}/></Suspense><span className="map-label"><MapPin size={15} strokeWidth={1.75} aria-hidden="true"/> {target.name}</span></div></section>
     <footer><span>WariPark · Huamanga Smart Mobility</span><span>Tarifas en soles · Comisión incluida · Pagos de demostración</span></footer>
   </main>:<main className="shell secondary">
+  {view==='Administración'&&<Suspense fallback="Cargando…"><PlatformAdmin/></Suspense>}
   {(view==='Dueños'||view==='Ciudad')?<Suspense fallback="Cargando…"><Ops city={view==='Ciudad'} revision={revision}/></Suspense>:null}
   {view==='Mi reserva'&&<section className="panel"><div className="eyebrow">PASE DIGITAL</div><h1>Mi reserva</h1>{screenError}
     {monthly&&<details><summary>Pase mensual · Plaza {monthly.space}</summary><p>Vence {displayTime(monthly.end)} · L–V 08:00–18:00</p><QR value={monthly.pass} label="Pase QR mensual"/><code>{monthly.pass}</code></details>}

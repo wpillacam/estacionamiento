@@ -41,6 +41,35 @@ model User {
   reviews Review[]
   favorites Favorite[]
   notifications Notification[]
+  platformClient PlatformClient?
+}
+enum CommercialStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+model PlatformClient {
+  id String @id @default(uuid())
+  ownerId String @unique
+  owner User @relation(fields: [ownerId], references: [id])
+  name String
+  email String?
+  accessKeyHash String @unique
+  enabled Boolean @default(true)
+  createdAt DateTime @default(now())
+  subscription CommercialSubscription?
+}
+model CommercialSubscription {
+  clientId String @id
+  client PlatformClient @relation(fields: [clientId], references: [id])
+  plan String
+  status CommercialStatus @default(TRIAL)
+  monthlyCents Int
+  startsAt DateTime
+  renewsAt DateTime?
+  updatedAt DateTime @updatedAt
+  @@index([status,renewsAt])
 }
 model ParkingLot {
   id String @id @default(uuid())
