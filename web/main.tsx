@@ -63,11 +63,11 @@ function App(){
   const dates=()=>{const from=start?iso(start):new Date().toISOString();return{start:from,end:new Date(+new Date(from)+duration*3600000).toISOString()};};
 
   useEffect(()=>{
-    const socket=io();
+    const socket=import.meta.env.VITE_WARIPARK_POLLING==='true'?null:io();
     const refresh=()=>setRevision(r=>r+1);
-    socket.on('availability',refresh);
+    socket?.on('availability',refresh);
     const timer=window.setInterval(refresh,30000);
-    return()=>{socket.disconnect();window.clearInterval(timer);};
+    return()=>{socket?.disconnect();window.clearInterval(timer);};
   },[]);
   useEffect(()=>{
     const controller=new AbortController(),from=start?iso(start):new Date().toISOString(),to=new Date(+new Date(from)+duration*3600000).toISOString();

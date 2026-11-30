@@ -1,1 +1,1 @@
-{"compilerOptions":{"target":"ES2022","module":"CommonJS","outDir":"build","rootDir":"api","strict":true,"experimentalDecorators":true,"emitDecoratorMetadata":true,"esModuleInterop":true,"skipLibCheck":true},"include":["api"]}
+{"compilerOptions":{"target":"ES2022","module":"CommonJS","outDir":"build","rootDir":"server","strict":true,"experimentalDecorators":true,"emitDecoratorMetadata":true,"esModuleInterop":true,"skipLibCheck":true},"include":["server"]}

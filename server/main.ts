@@ -15,12 +15,15 @@ import { CatalogController, IoTController, OwnerController, ReservationControlle
 })
 class AppModule {}
 
-async function main(){
+export async function createApp(options: {local?:boolean} = {}){
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.setGlobalPrefix('api');
-  app.useStaticAssets(join(process.cwd(),'dist'));
-  app.enableShutdownHooks();
+  if(options.local){ app.useStaticAssets(join(process.cwd(),'dist')); app.enableShutdownHooks(); }
+
   await app.get(Db).$connect();
-  await app.listen(Number(process.env.PORT ?? 3000),'0.0.0.0');
+  await app.init();
+  return app;
 }
-void main();
+if(require.main===module){
+  void createApp({local:true}).then(app=>app.listen(Number(process.env.PORT??3000),'0.0.0.0'));
+}

@@ -8,7 +8,7 @@ import { PricingService, spaceFree } from './space-pricing';
 @WebSocketGateway()
 export class Updates {
   @WebSocketServer() private server?: Server;
-  constructor(private db: Db) { setInterval(()=>void this.tick().catch(console.error),30_000).unref(); }
+  constructor(private db: Db) { if(process.env.VERCEL!=='1') setInterval(()=>void this.tick().catch(console.error),30_000).unref(); }
   refresh() { this.server?.emit('availability'); }
   async tick(){
     const now=new Date(), cutoff=new Date(+now-15*minute);

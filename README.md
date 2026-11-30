@@ -97,3 +97,11 @@ El alquiler cubre la gestión de plazas, las tarifas por espacio y horario, el s
 3. Revisa al cierre del primer mes las reservas atendidas, el uso de plazas en horas tranquilas y el tiempo que dedica el encargado. Como referencia, con una tarifa de S/ 5 por hora, la cuota regular equivale a unas 16 horas adicionales vendidas al mes en ingresos brutos. Usa los importes y costos reales de cada cochera para evaluar el resultado.
 
 Para preparar una visita, consulta el [manual comercial con capturas](Manual%20comercial%20de%20ParkAyacucho%20con%20capturas.pdf).
+
+## Despliegue en Vercel con Supabase
+
+Vercel sirve el frontend de Vite y enruta las solicitudes de /api a una función NestJS. En el entorno Production del proyecto, configura el secreto WARIPARK_DATABASE_URL con la conexión PostgreSQL de Supabase. Usa Session pooler en el puerto 5432 con SSL y agrega schema=waripark a los parámetros de la URL para mantener las tablas de aplicación fuera del esquema público. Guarda el valor solo en el entorno del servidor.
+
+Cada compilación de producción con ese secreto aplica las migraciones de Prisma pendientes. La base se inicializa con sus tablas y sin datos de demostración. Si se necesita inventario ficticio para probar, cárgalo explícitamente en un entorno de demo. Configura OWNER_KEY y ADMIN_KEY como secretos independientes para habilitar los paneles correspondientes.
+
+En Vercel, la interfaz consulta la API cada 30 segundos. Docker mantiene Socket.IO y el programador en segundo plano. Las alertas automáticas y el mantenimiento periódico todavía necesitan un programador en el despliegue de Vercel.
