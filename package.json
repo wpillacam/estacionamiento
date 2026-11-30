@@ -1,0 +1,42 @@
+{
+  "name": "parkayacucho",
+  "version": "3.0.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "prisma generate",
+    "build": "tsc -p tsconfig.api.json && tsc -p tsconfig.web.json && vite build",
+    "start": "node build/main.js",
+    "dev": "vite",
+    "seed": "node build/seed.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/platform-socket.io": "^11.1.0",
+    "@nestjs/websockets": "^11.1.0",
+    "@prisma/client": "^6.19.0",
+    "leaflet": "^1.9.4",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "zustand": "^5.0.8",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.0",
+    "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^3.4.0",
+    "postcss": "^8.5.0",
+    "prisma": "^6.19.0",
+    "typescript": "~5.8.3",
+    "vite": "^6.4.0"
+  }
+}

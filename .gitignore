@@ -1,0 +1,23 @@
+# Dependencias y archivos compilados
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Configuración local y credenciales
+.env
+.env.*
+!.env.example
+!.env.*.example
+hardware/ParkAyacucho/config.h
+
+# Registros y archivos temporales
+*.log
+*.tmp
+~$*
+.manual-capturas/
+__pycache__/
+.DS_Store
+Thumbs.db

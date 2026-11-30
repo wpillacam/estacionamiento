@@ -1,0 +1,26 @@
+import 'reflect-metadata';
+import { Module } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { join } from 'node:path';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { Db, Parking } from './domain';
+import { AccountsController } from './accounts';
+import { PricingService } from './space-pricing';
+import { SpacePricingController } from './space-routes';
+import { CatalogController, IoTController, OwnerController, ReservationController, Updates } from './routes';
+
+@Module({
+  controllers:[CatalogController,IoTController,ReservationController,OwnerController,AccountsController,SpacePricingController],
+  providers:[Db,Parking,Updates,PricingService]
+})
+class AppModule {}
+
+async function main(){
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.setGlobalPrefix('api');
+  app.useStaticAssets(join(process.cwd(),'dist'));
+  app.enableShutdownHooks();
+  await app.get(Db).$connect();
+  await app.listen(Number(process.env.PORT ?? 3000),'0.0.0.0');
+}
+void main();

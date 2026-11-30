@@ -1,0 +1,305 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Direction {
+  ENTRY
+  EXIT
+  HEARTBEAT
+}
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CANCELLED
+  GUARANTEE
+}
+enum Method {
+  YAPE
+  PLIN
+  CARD
+}
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+  VOID
+}
+model User {
+  id String @id @default(uuid())
+  phone String @unique
+  role String @default("DRIVER")
+  passwordSalt String?
+  passwordDigest String?
+  lots ParkingLot[]
+  reservations Reservation[]
+  subscriptions Subscription[]
+  reviews Review[]
+  favorites Favorite[]
+  notifications Notification[]
+}
+model ParkingLot {
+  id String @id @default(uuid())
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id])
+  name String
+  address String
+  lat Float
+  lng Float
+  capacity Int
+  baseCents Int
+  precioBaseAuto Decimal? @db.Decimal(10,2)
+  precioBaseMoto Decimal? @db.Decimal(10,2)
+  precioDiaCompleto Decimal? @db.Decimal(10,2)
+  precioMensual Decimal? @db.Decimal(10,2)
+  precioMinimoReserva Decimal? @db.Decimal(10,2)
+  spaces ParkingSpace[]
+  pricingRules PricingRule[]
+  covered Boolean @default(false)
+  open24 Boolean @default(true)
+  motorcycle Boolean @default(true)
+  kind String @default("COMMERCIAL")
+  published Boolean @default(true)
+  openHour Int @default(7)
+  closeHour Int @default(22)
+  peakMorningFrom Int @default(7)
+  peakMorningTo Int @default(9)
+  peakEveningFrom Int @default(17)
+  peakEveningTo Int @default(19)
+  entries Int @default(0)
+  exits Int @default(0)
+  manualAdjustment Int @default(0)
+  sensor Sensor?
+  reservations Reservation[]
+  monthlyPlan MonthlyPlan?
+  events EventPricing[]
+  samples OccupancySample[]
+  reviews Review[]
+  favorites Favorite[]
+  offers Offer[]
+}
+model Sensor {
+  id String @id @default(uuid())
+  lotId String @unique
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  keyHash String @unique
+  lastSeen DateTime?
+  createdAt DateTime @default(now())
+  offlineAlert Boolean @default(false)
+  synchronized Boolean @default(false)
+  events IoTEvent[]
+}
+model IoTEvent {
+  sensorId String
+  sensor Sensor @relation(fields: [sensorId], references: [id])
+  eventId String
+  direction Direction
+  deviceAt DateTime?
+  receivedAt DateTime @default(now())
+  @@id([sensorId,eventId])
+}
+model Reservation {
+  id String @id @default(uuid())
+  lotId String
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  userId String?
+  user User? @relation(fields: [userId], references: [id])
+  phone String
+  plate String
+  parkingSpaceId String?
+  parkingSpace ParkingSpace? @relation(fields: [parkingSpaceId], references: [id])
+  priceHistory PriceHistory[]
+  start DateTime
+  end DateTime
+  holdUntil DateTime
+  status ReservationStatus @default(PENDING)
+  manageHash String @unique
+  pass String @unique @default(uuid())
+  baseCents Int
+  feeCents Int
+  discountCents Int @default(0)
+  alternativeLotId String?
+  payments Payment[]
+  notifications Notification[]
+  issuedCoupon Coupon? @relation("Issued")
+  redeemedCoupon Coupon? @relation("Redeemed")
+  @@index([lotId,start,end])
+}
+model Payment {
+  id String @id @default(uuid())
+  reservationId String
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+  method Method
+  status PaymentStatus @default(PENDING)
+  amountCents Int
+  commissionCents Int @default(0)
+  operation String
+  createdAt DateTime @default(now())
+  paidAt DateTime?
+  @@unique([reservationId,operation])
+}
+model MonthlyPlan {
+  id String @id @default(uuid())
+  lotId String @unique
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  priceCents Int @default(18000)
+  spots Int
+  subscriptions Subscription[]
+}
+model Subscription {
+  id String @id @default(uuid())
+  planId String
+  plan MonthlyPlan @relation(fields: [planId], references: [id])
+  userId String?
+  user User? @relation(fields: [userId], references: [id])
+  phone String
+  plate String
+  space Int
+  start DateTime
+  end DateTime
+  manageHash String @unique
+  pass String @unique @default(uuid())
+  @@index([planId,start,end])
+}
+model EventPricing {
+  id String @id @default(uuid())
+  lotId String
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  name String
+  start DateTime
+  end DateTime
+  hourlyCents Int
+  multiplicador Decimal? @db.Decimal(8,3)
+  estaActivo Boolean @default(true)
+  @@index([lotId,start,end])
+}
+model Review {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  lotId String
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  rating Int
+  comment String?
+  @@unique([userId,lotId])
+}
+model Favorite {
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  lotId String
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  @@id([userId,lotId])
+}
+model Notification {
+  id String @id @default(uuid())
+  dedupe String @unique
+  kind String
+  body String
+  createdAt DateTime @default(now())
+  userId String?
+  user User? @relation(fields: [userId], references: [id])
+  reservationId String?
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+}
+model Coupon {
+  code String @id
+  phone String
+  cents Int @default(500)
+  expiresAt DateTime
+  issuedForId String @unique
+  issuedFor Reservation @relation("Issued", fields: [issuedForId], references: [id])
+  redeemedById String? @unique
+  redeemedBy Reservation? @relation("Redeemed", fields: [redeemedById], references: [id])
+}
+model OccupancySample {
+  lotId String
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  at DateTime
+  localHour Int
+  localDay Int
+  occupancy Float
+  @@id([lotId,at])
+  @@index([lotId,localHour,localDay,at])
+}
+enum SpaceType {
+  AUTO
+  MOTO
+  CAMIONETA
+  DISCAPACITADO
+}
+enum SpaceRoof {
+  CON_TECHO
+  SIN_TECHO
+}
+enum SpaceLocation {
+  INTERIOR
+  EXTERIOR
+}
+enum SpaceState {
+  LIBRE
+  OCUPADO
+  RESERVADO
+}
+enum PriceType {
+  FIJO_POR_HORA
+  PORCENTAJE
+  MONTO_EXTRA
+}
+model ParkingSpace {
+  id String @id @default(uuid())
+  parkingLotId String
+  parkingLot ParkingLot @relation(fields: [parkingLotId], references: [id])
+  codigo String
+  tipo SpaceType
+  techo SpaceRoof
+  ubicacion SpaceLocation
+  estado SpaceState @default(LIBRE)
+  precioHoraOverride Decimal? @db.Decimal(10,2)
+  reservations Reservation[]
+  priceHistory PriceHistory[]
+  @@unique([parkingLotId,codigo])
+}
+model PricingRule {
+  id String @id @default(uuid())
+  parkingLotId String
+  parkingLot ParkingLot @relation(fields: [parkingLotId], references: [id])
+  nombre String
+  prioridad Int
+  aplicaA_tipo SpaceType?
+  aplicaA_techo SpaceRoof?
+  aplicaA_ubicacion SpaceLocation?
+  tipoPrecio PriceType
+  valor Decimal @db.Decimal(10,2)
+  horarioInicio String?
+  horarioFin String?
+  diasSemana String[] @default([])
+  fechaInicio DateTime?
+  fechaFin DateTime?
+  estaActiva Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([parkingLotId,estaActiva])
+}
+model PriceHistory {
+  id String @id @default(uuid())
+  reservationId String
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+  parkingSpaceId String
+  parkingSpace ParkingSpace @relation(fields: [parkingSpaceId], references: [id])
+  precioBase Decimal @db.Decimal(10,2)
+  reglasAplicadas Json
+  precioFinalHora Decimal @db.Decimal(10,2)
+  totalCobrado Decimal @db.Decimal(10,2)
+  createdAt DateTime @default(now())
+  @@index([reservationId])
+}
+model Offer {
+  id String @id @default(uuid())
+  lotId String
+  lot ParkingLot @relation(fields: [lotId], references: [id])
+  start DateTime
+  end DateTime
+}
