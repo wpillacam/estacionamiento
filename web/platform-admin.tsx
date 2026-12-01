@@ -1,3 +1,4 @@
+import SelectField from './select-field';
 import { useState, type FormEvent } from 'react';
 import { Building2, CalendarClock, Clipboard, KeyRound, LogOut, Plus, UsersRound, Wallet } from 'lucide-react';
 import { api, displayTime, iso, localInput, message, post, sol } from './shared';
@@ -115,7 +116,7 @@ export default function PlatformAdmin(){
               <div className="platform-section-head"><h2>Suscripción comercial</h2><span className="platform-badge">{current.subscription?statuses[current.subscription.status]:'Sin suscripción'}</span></div>
               <form key={current.id} className="form price-grid" onSubmit={e=>submit(e,'subscription')}>
                 <label>Plan<input name="plan" required minLength={2} maxLength={70} defaultValue={current.subscription?.plan??'Piloto Ayacucho'}/></label>
-                <label>Estado<select name="status" defaultValue={current.subscription?.status??'TRIAL'}>{Object.entries(statuses).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label>
+                <label>Estado<SelectField name="status" defaultValue={current.subscription?.status??'TRIAL'}>{Object.entries(statuses).map(([key,title])=><option key={key} value={key}>{title}</option>)}</SelectField></label>
                 <label>Cuota mensual · S/<input name="monthly" type="number" min="0" max="100000" step=".01" required defaultValue={(current.subscription?.monthlyCents??5900)/100}/></label>
                 <label>Inicio<input name="start" type="date" required defaultValue={current.subscription?day(current.subscription.startsAt):today()}/></label>
                 <label>Renovación<input name="renew" type="date" defaultValue={current.subscription?.renewsAt?day(current.subscription.renewsAt):''}/></label>

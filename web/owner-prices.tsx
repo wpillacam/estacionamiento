@@ -1,3 +1,4 @@
+import SelectField from './select-field';
 import {useEffect,useState,type FormEvent} from 'react';
 import {api,displayTime,iso,localInput,message,post,sol} from './shared';
 
@@ -51,10 +52,10 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     <h3>Espacios</h3><div className="bay-grid">{lot.spaces.map(s=><button className="bay" data-state={s.estado==='MANTENIMIENTO'?'maintenance':s.estado==='OCUPADO'?'occupied':s.estado==='RESERVADO'?'reserved':s.cargaEv?'ev':'free'} key={s.id} onClick={()=>setSpace(s)}><strong>{s.codigo}</strong><small>{s.estado.toLowerCase()}{s.cargaEv?' · EV':''}</small>{s.precioHoraOverride!==null&&<small className="mono">{sol(Math.round(Number(s.precioHoraOverride)*100))}/hr</small>}</button>)}</div><div className="actions"><button onClick={()=>setSpace(null)}>Agregar espacio</button></div>
     {space!==undefined&&<form key={space?.id??'new'} className="form price-grid" onSubmit={e=>submit(e,'space')}>
       <label>Código<input name="codigo" required maxLength={30} defaultValue={space?.codigo}/></label>
-      <label>Tipo<select name="tipo" defaultValue={space?.tipo}>{choices(types)}</select></label>
-      <label>Techo<select name="techo" defaultValue={space?.techo}>{choices(roofs)}</select></label>
-      <label>Ubicación<select name="ubicacion" defaultValue={space?.ubicacion}>{choices(locations)}</select></label>
-      <label>Estado manual<select name="estado" defaultValue={space?.estado}>{choices(['LIBRE','OCUPADO','RESERVADO','MANTENIMIENTO'])}</select></label>
+      <label>Tipo<SelectField name="tipo" defaultValue={space?.tipo}>{choices(types)}</SelectField></label>
+      <label>Techo<SelectField name="techo" defaultValue={space?.techo}>{choices(roofs)}</SelectField></label>
+      <label>Ubicación<SelectField name="ubicacion" defaultValue={space?.ubicacion}>{choices(locations)}</SelectField></label>
+      <label>Estado manual<SelectField name="estado" defaultValue={space?.estado}>{choices(['LIBRE','OCUPADO','RESERVADO','MANTENIMIENTO'])}</SelectField></label>
       <label className="inline"><input type="checkbox" name="cargaEv" defaultChecked={space?.cargaEv}/> Carga EV</label>
       <label>Precio individual por hora · S/<input name="precioHoraOverride" type="number" min="0" step=".01" placeholder="Usar reglas" defaultValue={space?.precioHoraOverride??''}/></label>
       <button className="primary" disabled={busy}>Guardar espacio</button><button type="button" onClick={()=>setSpace(undefined)}>Cerrar</button>
@@ -65,10 +66,10 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     {rule!==undefined&&<form key={rule?.id??'new'} className="form price-grid" onSubmit={e=>submit(e,'rule')}>
       <label>Nombre<input name="nombre" required maxLength={80} defaultValue={rule?.nombre}/></label>
       <label>Prioridad<input name="prioridad" type="number" min="0" max="1000" required defaultValue={rule?.prioridad??50}/></label>
-      <label>Tipo de espacio<select name="tipo" defaultValue={rule?.aplicaA_tipo??''}>{choices(types,true)}</select></label>
-      <label>Techo<select name="techo" defaultValue={rule?.aplicaA_techo??''}>{choices(roofs,true)}</select></label>
-      <label>Ubicación<select name="ubicacion" defaultValue={rule?.aplicaA_ubicacion??''}>{choices(locations,true)}</select></label>
-      <label>Cálculo<select name="tipoPrecio" defaultValue={rule?.tipoPrecio}>{choices(modes)}</select></label>
+      <label>Tipo de espacio<SelectField name="tipo" defaultValue={rule?.aplicaA_tipo??''}>{choices(types,true)}</SelectField></label>
+      <label>Techo<SelectField name="techo" defaultValue={rule?.aplicaA_techo??''}>{choices(roofs,true)}</SelectField></label>
+      <label>Ubicación<SelectField name="ubicacion" defaultValue={rule?.aplicaA_ubicacion??''}>{choices(locations,true)}</SelectField></label>
+      <label>Cálculo<SelectField name="tipoPrecio" defaultValue={rule?.tipoPrecio}>{choices(modes)}</SelectField></label>
       <label>Valor · S/ o %<input name="valor" type="number" step=".01" required defaultValue={rule?.valor}/></label>
       <label>Hora inicial (Lima)<input name="horarioInicio" type="time" defaultValue={rule?.horarioInicio??''}/></label>
       <label>Hora final (Lima)<input name="horarioFin" type="time" defaultValue={rule?.horarioFin??''}/></label>
@@ -82,11 +83,11 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     <details><summary>Crear evento</summary><form className="form price-grid" onSubmit={e=>submit(e,'event')}>
       <label>Nombre<input name="nombre" placeholder="Semana Santa" required/></label>
       <label>Inicio (Lima)<input name="inicio" type="datetime-local" required/></label><label>Fin (Lima)<input name="fin" type="datetime-local" required/></label>
-      <label>Multiplicador<select name="multiplicador"><option value="2">Cobrar el doble</option><option value="1.5">Cobrar +50 %</option></select></label>
+      <label>Multiplicador<SelectField name="multiplicador"><option value="2">Cobrar el doble</option><option value="1.5">Cobrar +50 %</option></SelectField></label>
       <button className="primary" disabled={busy}>Crear evento</button>
     </form></details>
     <details><summary>Simular precio</summary>{lot.spaces.length?<form className="form price-grid" onSubmit={e=>void simulate(e)}>
-      <label>Espacio<select name="space">{lot.spaces.map(s=><option value={s.id} key={s.id}>{s.codigo} · {s.tipo.toLowerCase()} · {s.techo.replaceAll('_',' ').toLowerCase()}</option>)}</select></label>
+      <label>Espacio<SelectField name="space">{lot.spaces.map(s=><option value={s.id} key={s.id}>{s.codigo} · {s.tipo.toLowerCase()} · {s.techo.replaceAll('_',' ').toLowerCase()}</option>)}</SelectField></label>
       <label>Inicio (Lima)<input name="inicio" type="datetime-local" required defaultValue={localInput(Date.now()+86400000).slice(0,10)+'T08:00'}/></label>
       <label>Horas<input name="hours" type="number" min="1" max="24" defaultValue="2" required/></label><button className="primary">Calcular</button>
     </form>:<p>Agrega un espacio para simular su tarifa.</p>}
