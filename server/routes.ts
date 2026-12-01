@@ -35,9 +35,9 @@ export class Updates {
       const dedupe='ending:'+booking.id+':'+booking.end.toISOString();
       await this.db.notification.upsert({where:{dedupe},create:{dedupe,kind:'ENDING',body:'Quedan 15 minutos o menos. Puedes extender tu reserva.',reservationId:booking.id},update:{}});
     }
-    const at=new Date(Math.floor(+now/(15*minute))*15*minute), lima=local(at);
+    const at=new Date(Math.floor(+now/(15*minute))*15*minute), localTime=local(at);
     const lots=await this.db.parkingLot.findMany({where:{published:true},include:{sensor:true}});
-    const samples=lots.filter(l=>live(l.sensor)).map(l=>({lotId:l.id,at,localHour:lima.getUTCHours(),localDay:lima.getUTCDay(),occupancy:count(l)/l.capacity}));
+    const samples=lots.filter(l=>live(l.sensor)).map(l=>({lotId:l.id,at,localHour:localTime.getUTCHours(),localDay:localTime.getUTCDay(),occupancy:count(l)/l.capacity}));
     if(samples.length) await this.db.occupancySample.createMany({data:samples,skipDuplicates:true});
     if(sensors.length) this.refresh();
   }
@@ -74,9 +74,9 @@ export class CatalogController {
     const input=parse(z.object({lat:z.coerce.number().min(-90).max(90).optional(),lng:z.coerce.number().min(-180).max(180).optional(),start:date.optional(),end:date.optional()}),query);
     const start=input.start??new Date(),end=input.end??new Date(+start+hour);
     parse(interval,{start:start.toISOString(),end:end.toISOString()});
-    const db=this.parking.db, lima=local(start);
+    const db=this.parking.db, localTime=local(start);
     const lots=await db.parkingLot.findMany({where:{published:true},include:{sensor:true,monthlyPlan:true,_count:{select:{spaces:true}},events:{where:{estaActivo:true,end:{gt:new Date()}},orderBy:{start:'asc'},take:10}}});
-    const history=await db.occupancySample.groupBy({by:['lotId'],where:{at:{gte:new Date(Date.now()-30*24*hour)},localDay:lima.getUTCDay(),localHour:lima.getUTCHours()},_avg:{occupancy:true},_count:true});
+    const history=await db.occupancySample.groupBy({by:['lotId'],where:{at:{gte:new Date(Date.now()-30*24*hour)},localDay:localTime.getUTCDay(),localHour:localTime.getUTCHours()},_avg:{occupancy:true},_count:true});
     return Promise.all(lots.map(async l=>{
       const sample=history.find(s=>s.lotId===l.id);
       return {id:l.id,name:l.name,address:l.address,lat:l.lat,lng:l.lng,covered:l.covered,open24:l.open24,motorcycle:l.motorcycle,capacity:l.capacity,monthlyPlan:l.monthlyPlan,events:l.events,
@@ -139,7 +139,7 @@ export class ReservationController {
       const coupon=input.coupon?await tx.coupon.findUnique({where:{code:input.coupon}}):null;
       if(input.coupon) ensure(coupon&&coupon.phone===input.phone&&!coupon.redeemedById&&+coupon.expiresAt>Date.now(),'Cupón inválido o utilizado');
       const discountCents=Math.min(coupon?.cents??0,quote.totalCents);
-      const record=await tx.reservation.create({data:{lotId:lot.id,parkingSpaceId:space?.id,start,end,phone:input.phone,plate:input.plate,holdUntil:new Date(Date.now()+5*minute),manageHash:hash(token),baseCents:quote.baseCents,feeCents:quote.feeCents,discountCents,payments:{create:{operation:'booking',method:input.method,amountCents:quote.totalCents-discountCents,commissionCents:quote.feeCents}}}});
+      const record=await tx.reservation.create({data:{lotId:lot.id,parkingSpaceId:space?.id,start,end,phone:input.phone,plate:input.plate,holdUntil:new Date(Date.now()+lot.holdMinutes*minute),manageHash:hash(token),baseCents:quote.baseCents,feeCents:quote.feeCents,discountCents,payments:{create:{operation:'booking',method:input.method,amountCents:quote.totalCents-discountCents,commissionCents:quote.feeCents}}}});
       if(detail&&space) await tx.priceHistory.create({data:{reservationId:record.id,parkingSpaceId:space.id,precioBase:detail.precioBase,precioFinalHora:detail.precioPorHora,reglasAplicadas:{reglas:detail.reglasAplicadas,desglose:detail.desglose},totalCobrado:(quote.totalCents-discountCents)/100}});
       if(coupon){
         const redeemed=await tx.coupon.updateMany({where:{code:coupon.code,redeemedById:null},data:{redeemedById:record.id}});
@@ -215,18 +215,26 @@ export class OwnerController {
   private get db(){return this.parking.db;}
   @Get('owner')
   async dashboard(@Headers('x-ops-key') key:string){
-    const ownerId=await this.access.ownerId(key), now=new Date(), lima=local(now);
-    const today=Date.UTC(lima.getUTCFullYear(),lima.getUTCMonth(),lima.getUTCDate())+5*hour;
-    const week=today-((lima.getUTCDay()+6)%7)*24*hour;
-    const month=Date.UTC(lima.getUTCFullYear(),lima.getUTCMonth(),1)+5*hour;
+    const ownerId=await this.access.ownerId(key), now=new Date(), localTime=local(now);
+    const today=Date.UTC(localTime.getUTCFullYear(),localTime.getUTCMonth(),localTime.getUTCDate())+5*hour;
+    const week=today-((localTime.getUTCDay()+6)%7)*24*hour;
+    const month=Date.UTC(localTime.getUTCFullYear(),localTime.getUTCMonth(),1)+5*hour;
     const lots=await this.db.parkingLot.findMany({where:{ownerId},include:{sensor:true,events:true}});
     const notices=await this.db.notification.findMany({where:{userId:ownerId},orderBy:{createdAt:'desc'},take:20});
     return {notices,lots:await Promise.all(lots.map(async l=>{
       const payments=await this.db.payment.findMany({where:{reservation:{lotId:l.id},status:'PAID',paidAt:{gte:new Date(Math.min(week,month))}},include:{reservation:{select:{discountCents:true}}}});
       const sum=(since:number)=>payments.reduce((acc,p)=>acc+(p.paidAt&&+p.paidAt>=since?p.amountCents-p.commissionCents+(p.operation==='booking'?p.reservation.discountCents:0):0),0);
       const hours=await this.db.occupancySample.groupBy({by:['localHour'],where:{lotId:l.id,at:{gte:new Date(+now-30*24*hour)}},_avg:{occupancy:true}});
+      const bookings=await this.db.payment.findMany({
+        where:{operation:'booking',reservation:{lotId:l.id}},
+        orderBy:[{createdAt:'desc'},{id:'desc'}],take:20,
+        select:{createdAt:true,reservation:{select:{id:true,plate:true,start:true,end:true,holdUntil:true,status:true,parkingSpace:{select:{codigo:true}}}}}
+      });
+      const reservations=bookings.map(({createdAt,reservation})=>({
+        ...reservation,createdAt,status:reservation.status==='PENDING'&&reservation.holdUntil<=now?'EXPIRED':reservation.status
+      }));
       const {sensor,...lot}=l;
-      return {...lot,occupied:count(l),live:live(sensor),lastSeen:sensor?.lastSeen,earnings:[sum(today),sum(week),sum(month)],hours};
+      return {...lot,occupied:count(l),live:live(sensor),lastSeen:sensor?.lastSeen,earnings:[sum(today),sum(week),sum(month)],hours,reservations};
     }))};
   }
   @Post('owner/:id/:action')
@@ -235,6 +243,10 @@ export class OwnerController {
     const result=await this.db.$transaction(async tx=>{
       const lot=await lock(tx,id);
       ensure(lot.ownerId===ownerId,'Cochera sin acceso');
+      if(action==='retention'){
+        const data=parse(z.object({holdMinutes:z.number().int().min(1).max(30)}),body);
+        return tx.parkingLot.update({where:{id},data,select:{holdMinutes:true}});
+      }
       if(action==='adjust'){
         const occupied=parse(z.object({occupied:z.number().int().min(0).max(lot.capacity)}),body).occupied;
         await tx.parkingLot.update({where:{id},data:{manualAdjustment:occupied-lot.entries+lot.exits}});
@@ -296,6 +308,6 @@ export class OwnerController {
   @Header('Content-Disposition','attachment; filename="ocupacion-ayacucho.csv"')
   async csv(@Headers('x-ops-key') key:string){
     const rows=await this.city(key,undefined);
-    return ['cochera,latitud,longitud,hora_lima,ocupacion,muestras',...rows.map(r=>['"'+r.name.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"',r.lat,r.lng,r.hour,r.occupancy,r.samples].join(','))].join('\r\n');
+    return ['cochera,latitud,longitud,hora_ayacucho,ocupacion,muestras',...rows.map(r=>['"'+r.name.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"',r.lat,r.lng,r.hour,r.occupancy,r.samples].join(','))].join('\r\n');
   }
 }

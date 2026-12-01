@@ -21,10 +21,10 @@ async function seed(){
     if(process.env.DEMO_HISTORY==='true'){
       const rows=[];
       for(let back=1;back<=30*24;back++){
-        const at=new Date(Math.floor(Date.now()/hour)*hour-back*hour),lima=local(at),h=lima.getUTCHours();
+        const at=new Date(Math.floor(Date.now()/hour)*hour-back*hour),localTime=local(at),h=localTime.getUTCHours();
         for(const [i,lot] of examples.entries()){
           const delta=((back*17+i*13)%11)/100;
-          rows.push({lotId:lot.id,at,localDay:lima.getUTCDay(),localHour:h,occupancy:Math.min(.99,(h>=7&&h<9||h>=17&&h<19?.76:h>=10&&h<12?.19:.36)+delta+i*.025)});
+          rows.push({lotId:lot.id,at,localDay:localTime.getUTCDay(),localHour:h,occupancy:Math.min(.99,(h>=7&&h<9||h>=17&&h<19?.76:h>=10&&h<12?.19:.36)+delta+i*.025)});
         }
       }
       await db.occupancySample.createMany({data:rows,skipDuplicates:true});

@@ -71,8 +71,8 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
       <label>Ubicación<SelectField name="ubicacion" defaultValue={rule?.aplicaA_ubicacion??''}>{choices(locations,true)}</SelectField></label>
       <label>Cálculo<SelectField name="tipoPrecio" defaultValue={rule?.tipoPrecio}>{choices(modes)}</SelectField></label>
       <label>Valor · S/ o %<input name="valor" type="number" step=".01" required defaultValue={rule?.valor}/></label>
-      <label>Hora inicial (Lima)<input name="horarioInicio" type="time" defaultValue={rule?.horarioInicio??''}/></label>
-      <label>Hora final (Lima)<input name="horarioFin" type="time" defaultValue={rule?.horarioFin??''}/></label>
+      <label>Hora inicial (Ayacucho)<input name="horarioInicio" type="time" defaultValue={rule?.horarioInicio??''}/></label>
+      <label>Hora final (Ayacucho)<input name="horarioFin" type="time" defaultValue={rule?.horarioFin??''}/></label>
       <label>Fecha inicial opcional<input name="inicio" type="datetime-local" defaultValue={rule?.fechaInicio?localInput(new Date(rule.fechaInicio)):''}/></label>
       <label>Fecha final opcional<input name="fin" type="datetime-local" defaultValue={rule?.fechaFin?localInput(new Date(rule.fechaFin)):''}/></label>
       <fieldset className="actions"><legend>Días (vacío para todos)</legend>{days.map(d=><label className="inline" key={d}><input type="checkbox" name="dias" value={d} defaultChecked={rule?.diasSemana.includes(d)}/>{d}</label>)}</fieldset>
@@ -82,13 +82,13 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     {lot.events.map(event=><div className="actions" key={event.id}><label><input type="checkbox" role="switch" checked={event.estaActivo} disabled={busy} onChange={e=>void save('event-toggle',{id:event.id,estaActivo:e.target.checked})}/> {event.name} ×{event.multiplicador}</label><small>{displayTime(event.start)} — {displayTime(event.end)}</small></div>)}
     <details><summary>Crear evento</summary><form className="form price-grid" onSubmit={e=>submit(e,'event')}>
       <label>Nombre<input name="nombre" placeholder="Semana Santa" required/></label>
-      <label>Inicio (Lima)<input name="inicio" type="datetime-local" required/></label><label>Fin (Lima)<input name="fin" type="datetime-local" required/></label>
+      <label>Inicio (Ayacucho)<input name="inicio" type="datetime-local" required/></label><label>Fin (Ayacucho)<input name="fin" type="datetime-local" required/></label>
       <label>Multiplicador<SelectField name="multiplicador"><option value="2">Cobrar el doble</option><option value="1.5">Cobrar +50 %</option></SelectField></label>
       <div className="actions form-submit-row"><button className="primary" disabled={busy}>Crear evento</button></div>
     </form></details>
     <details><summary>Simular precio</summary>{lot.spaces.length?<form className="form price-grid" onSubmit={e=>void simulate(e)}>
       <label>Espacio<SelectField name="space">{lot.spaces.map(s=><option value={s.id} key={s.id}>{s.codigo} · {s.tipo.toLowerCase()} · {s.techo.replaceAll('_',' ').toLowerCase()}</option>)}</SelectField></label>
-      <label>Inicio (Lima)<input name="inicio" type="datetime-local" required defaultValue={localInput(Date.now()+86400000).slice(0,10)+'T08:00'}/></label>
+      <label>Inicio (Ayacucho)<input name="inicio" type="datetime-local" required defaultValue={localInput(Date.now()+86400000).slice(0,10)+'T08:00'}/></label>
       <label>Horas<input name="hours" type="number" min="1" max="24" defaultValue="2" required/></label><div className="actions form-submit-row"><button className="primary">Calcular</button></div>
     </form>:<p>Agrega un espacio para simular su tarifa.</p>}
     {quote&&<><p className="notice">Estacionamiento {sol(quote.precioTotal*100)} · Total con comisión {sol(quote.totalCents)}</p><ul className="pricing-steps">{quote.desglose.map(step=><li key={step}>{step}</li>)}</ul></>}</details>

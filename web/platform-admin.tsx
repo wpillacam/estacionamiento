@@ -135,8 +135,8 @@ export default function PlatformAdmin(){
                 <label>Longitud<input name="lng" type="number" min="-180" max="180" step="any" required defaultValue={editingLot?.lng} placeholder="-74.22606"/></label>
                 <label>Capacidad<input name="capacity" type="number" min="1" max="2000" required defaultValue={editingLot?.capacity}/></label>
                 <label>Tarifa base · S/<input name="base" type="number" min="0" max="1000" step=".01" required defaultValue={(editingLot?.baseCents??500)/100}/></label>
-                <label>Apertura (hora Lima)<input name="open" type="number" min="0" max="23" required defaultValue={editingLot?.openHour??7}/></label>
-                <label>Cierre (hora Lima)<input name="close" type="number" min="1" max="24" required defaultValue={editingLot?.closeHour??22}/></label>
+                <label>Apertura (hora Ayacucho)<input name="open" type="number" min="0" max="23" required defaultValue={editingLot?.openHour??7}/></label>
+                <label>Cierre (hora Ayacucho)<input name="close" type="number" min="1" max="24" required defaultValue={editingLot?.closeHour??22}/></label>
                 <label className="inline"><input name="open24" type="checkbox" defaultChecked={editingLot?.open24??true}/> Abierta 24 horas</label>
                 <label className="inline"><input name="covered" type="checkbox" defaultChecked={editingLot?.covered}/> Con techo</label>
                 <label className="inline"><input name="motorcycle" type="checkbox" defaultChecked={editingLot?.motorcycle??true}/> Admite motos</label>

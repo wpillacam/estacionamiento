@@ -216,6 +216,14 @@ footer { display: flex; justify-content: space-between; gap: 15px; color: var(--
 .owner-task { max-width: 560px; margin-bottom: 14px; }
 .owner-task .primary { justify-self: start; }
 .owner-occupancy { margin-top: 14px; }
+.owner-reservations { margin: 16px 0; }
+.owner-reservations h3 { margin-right: auto; }
+.owner-reservations ul { display: grid; gap: 6px; }
+.owner-reservations li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  padding: 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--interactive);
+}
+.owner-reservations li > span { display: grid; gap: 3px; }
 .earnings { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .earnings div { min-width: 92px; background: var(--interactive); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 12px; }
 .earnings small,.earnings b { display: block; }

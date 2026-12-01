@@ -81,6 +81,7 @@ model ParkingLot {
   lng Float
   capacity Int
   baseCents Int
+  holdMinutes Int @default(5)
   precioBaseAuto Decimal? @db.Decimal(10,2)
   precioBaseMoto Decimal? @db.Decimal(10,2)
   precioDiaCompleto Decimal? @db.Decimal(10,2)
