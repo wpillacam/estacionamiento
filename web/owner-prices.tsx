@@ -32,7 +32,7 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
   function submit(e:FormEvent<HTMLFormElement>,action:string){
     e.preventDefault();
     const f=new FormData(e.currentTarget), str=(k:string)=>String(f.get(k)??''), nullable=(k:string)=>str(k)||null, num=(k:string)=>Number(str(k)), optionalNum=(k:string)=>str(k)?num(k):null, dt=(k:string)=>str(k)?iso(str(k)):null;
-    if(action==='prices'){void save(action,Object.fromEntries(flags.map(([k],i)=>[k,i<3?num(k):optionalNum(k)])));return;}
+    if(action==='prices'){void save(action,{baseCents:Math.round(num('tarifaGeneral')*100),...Object.fromEntries(flags.map(([k],i)=>[k,i<3?num(k):optionalNum(k)]))});return;}
     if(action==='space'){void save(action,{id:space?.id,codigo:str('codigo'),tipo:str('tipo'),techo:str('techo'),ubicacion:str('ubicacion'),estado:str('estado'),cargaEv:f.has('cargaEv'),precioHoraOverride:optionalNum('precioHoraOverride')},()=>setSpace(undefined));return;}
     if(action==='rule'){void save(action,{id:rule?.id,nombre:str('nombre'),prioridad:num('prioridad'),aplicaA_tipo:nullable('tipo'),aplicaA_techo:nullable('techo'),aplicaA_ubicacion:nullable('ubicacion'),tipoPrecio:str('tipoPrecio'),valor:num('valor'),horarioInicio:nullable('horarioInicio'),horarioFin:nullable('horarioFin'),diasSemana:f.getAll('dias'),fechaInicio:dt('inicio'),fechaFin:dt('fin'),estaActiva:rule?.estaActiva??true},()=>setRule(undefined));return;}
     void save(action,{nombreEvento:str('nombre'),fechaInicio:dt('inicio'),fechaFin:dt('fin'),multiplicador:num('multiplicador')});
@@ -44,11 +44,11 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     catch(e){setError(message(e));}
   }
   const lot=data?.lot;
-  return <details className="owner-prices"><summary>Mis precios</summary>
+  return <section className="owner-prices" aria-label="Precios y tarifas">
     {error&&<p className="error" role="alert">{error}</p>}{status&&<p className="notice" role="status">{status}</p>}
-    {lot&&<>
-    <h3>Plantillas rápidas</h3><div className="actions">{[['basic','Básica Ayacucho'],['premium','Centro Premium'],['moto','Solo Motos']].map(([template,label])=><button key={template} disabled={busy} onClick={()=>void save('template',{template})}>{label}</button>)}</div>
-    <details><summary>Tarifas base</summary><form key={version} className="form price-grid" onSubmit={e=>submit(e,'prices')}>{flags.map(([name,label],i)=><label key={name}>{label} · S/<input name={name} type="number" min="0" max="100000" step=".01" required={i<3} defaultValue={lot[name]??(i<2?lot.baseCents/100:i===2?0:undefined)}/></label>)}<button className="primary" disabled={busy}>Guardar tarifas</button></form></details>
+    {!lot&&!error&&<p role="status">Cargando tarifas…</p>}{lot&&<>
+    <details><summary>Plantillas rápidas</summary><div className="actions">{[['basic','Básica Ayacucho'],['premium','Centro Premium'],['moto','Solo Motos']].map(([template,label])=><button key={template} disabled={busy} onClick={()=>void save('template',{template})}>{label}</button>)}</div></details>
+    <div><h3>Tarifas base</h3><form key={version} className="form price-grid" onSubmit={e=>submit(e,'prices')}><label>Tarifa general por hora · S/<input name="tarifaGeneral" type="number" min="0" max="1000" step=".01" required defaultValue={lot.baseCents/100}/></label>{flags.map(([name,label],i)=><label key={name}>{label} · S/<input name={name} type="number" min="0" max="100000" step=".01" required={i<3} defaultValue={lot[name]??(i<2?lot.baseCents/100:i===2?0:undefined)}/></label>)}<button className="primary" disabled={busy}>Guardar tarifas</button></form></div>
     <h3>Espacios</h3><div className="bay-grid">{lot.spaces.map(s=><button className="bay" data-state={s.estado==='MANTENIMIENTO'?'maintenance':s.estado==='OCUPADO'?'occupied':s.estado==='RESERVADO'?'reserved':s.cargaEv?'ev':'free'} key={s.id} onClick={()=>setSpace(s)}><strong>{s.codigo}</strong><small>{s.estado.toLowerCase()}{s.cargaEv?' · EV':''}</small>{s.precioHoraOverride!==null&&<small className="mono">{sol(Math.round(Number(s.precioHoraOverride)*100))}/hr</small>}</button>)}</div><div className="actions"><button onClick={()=>setSpace(null)}>Agregar espacio</button></div>
     {space!==undefined&&<form key={space?.id??'new'} className="form price-grid" onSubmit={e=>submit(e,'space')}>
       <label>Código<input name="codigo" required maxLength={30} defaultValue={space?.codigo}/></label>
@@ -95,5 +95,5 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     <details onToggle={e=>setAudit(e.currentTarget.open)}><summary>Historial de precios</summary>{!data.audit.length&&<p>Sin reservas por espacio registradas.</p>}
       {data.audit.map(a=><article className="space-group" key={a.id}><strong>{a.parkingSpace.codigo} · {displayTime(a.createdAt)}</strong><p>{sol(Number(a.precioFinalHora)*100)}/hora · Total registrado {sol(Number(a.totalCobrado)*100)} · Pagado {sol(a.reservation.payments.filter(p=>p.status==='PAID').reduce((sum,p)=>sum+p.amountCents,0))}</p><ul className="pricing-steps">{a.reglasAplicadas.desglose.map(step=><li key={step}>{step}</li>)}</ul></article>)}
     </details></>}
-  </details>;
+  </section>;
 }

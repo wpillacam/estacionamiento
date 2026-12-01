@@ -16,7 +16,7 @@ export const ruleInput=z.object({
   .refine(v=>!!v.horarioInicio===!!v.horarioFin&&(!v.horarioInicio||v.horarioInicio!==v.horarioFin),'Completa ambas horas')
   .refine(v=>!!v.fechaInicio===!!v.fechaFin&&(!v.fechaInicio||+v.fechaFin!>+v.fechaInicio),'Completa un intervalo de fechas válido');
 
-export const lotPrices=z.object({precioBaseAuto:money,precioBaseMoto:money,precioMinimoReserva:money,precioDiaCompleto:money.nullable(),precioMensual:money.nullable()});
+export const lotPrices=z.object({baseCents:z.number().int().min(0).max(100_000).optional(),precioBaseAuto:money,precioBaseMoto:money,precioMinimoReserva:money,precioDiaCompleto:money.nullable(),precioMensual:money.nullable()});
 export const spaceInput=z.object({codigo:z.string().trim().min(1).max(30),tipo:z.nativeEnum(SpaceType),techo:z.nativeEnum(SpaceRoof),ubicacion:z.nativeEnum(SpaceLocation),estado:z.nativeEnum(SpaceState).default('LIBRE'),cargaEv:z.boolean().optional(),precioHoraOverride:money.nullable().default(null)});
 export const eventInput=z.object({nombreEvento:z.string().trim().min(1).max(80),fechaInicio:date,fechaFin:date,multiplicador:z.number().min(.1).max(10),estaActivo:z.boolean().default(true)}).refine(v=>+v.fechaFin>+v.fechaInicio);
 export const quoteInput=z.object({parkingSpaceId:z.string().uuid(),fechaInicio:date,duracionHoras:z.coerce.number().min(1/60).max(24)});
@@ -91,4 +91,3 @@ export class PricingService {
     return quotes;
   }
 }
-
