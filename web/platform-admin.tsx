@@ -109,7 +109,7 @@ export default function PlatformAdmin(){
                 <label>Nombre comercial<input name="name" minLength={2} maxLength={100} defaultValue={current.name} required/></label>
                 <label>Correo (opcional)<input name="email" type="email" defaultValue={current.email??''}/></label>
                 <label className="inline"><input name="enabled" type="checkbox" defaultChecked={current.enabled}/> Acceso habilitado</label>
-                <button className="primary" disabled={busy}>Guardar perfil</button>
+                <div className="actions form-submit-row"><button className="primary" disabled={busy}>Guardar perfil</button></div>
               </form><details className="platform-details"><summary>Renovar clave de Dueños</summary><p>La clave anterior dejará de funcionar al confirmar.</p><button className="platform-button" disabled={busy} onClick={rotate}>Confirmar renovación</button></details></details>
             </section>
             <section className="platform-card">
@@ -120,7 +120,7 @@ export default function PlatformAdmin(){
                 <label>Cuota mensual · S/<input name="monthly" type="number" min="0" max="100000" step=".01" required defaultValue={(current.subscription?.monthlyCents??5900)/100}/></label>
                 <label>Inicio<input name="start" type="date" required defaultValue={current.subscription?day(current.subscription.startsAt):today()}/></label>
                 <label>Renovación<input name="renew" type="date" defaultValue={current.subscription?.renewsAt?day(current.subscription.renewsAt):''}/></label>
-                <button className="primary" disabled={busy}>Guardar suscripción</button>
+                <div className="actions form-submit-row"><button className="primary" disabled={busy}>Guardar suscripción</button></div>
               </form>
               <p>Registro comercial manual. {current.subscription?.renewsAt&&'Renovación '+displayTime(current.subscription.renewsAt)+'.'}</p>
             </section>
@@ -141,7 +141,7 @@ export default function PlatformAdmin(){
                 <label className="inline"><input name="covered" type="checkbox" defaultChecked={editingLot?.covered}/> Con techo</label>
                 <label className="inline"><input name="motorcycle" type="checkbox" defaultChecked={editingLot?.motorcycle??true}/> Admite motos</label>
                 <label className="inline"><input name="published" type="checkbox" defaultChecked={editingLot?.published}/> Visible en el catálogo</label>
-                <button className="primary" disabled={busy}>Guardar cochera</button><button type="button" onClick={()=>setEditingLot(undefined)}>Cancelar</button>
+                <div className="actions form-submit-row"><button className="primary" disabled={busy}>Guardar cochera</button><button type="button" onClick={()=>setEditingLot(undefined)}>Cancelar</button></div>
               </form>}
             </section>
           </>}

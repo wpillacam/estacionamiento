@@ -179,9 +179,13 @@ footer { display: flex; justify-content: space-between; gap: 15px; color: var(--
 .breakdown { margin: 13px 0; border-top: 1px solid var(--edge); }
 .breakdown div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--edge); }
 .breakdown div:last-child { color: var(--gold); font-weight: 800; }
-.form { display: grid; gap: 11px; margin-top: 12px; }
-.form label { display: grid; gap: 5px; color: var(--secondary); font-size: 13px; font-weight: 650; }
-.form label.inline { display: flex; align-items: center; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; margin-top: 12px; }
+.form label { display: grid; grid-template-columns: minmax(0, 1fr); min-inline-size: 0; gap: 5px; color: var(--secondary); font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.form label.inline { display: flex; align-items: center; min-block-size: 38px; }
+.form label.inline input { flex: none; }
+.form label > :is(select, textarea, input:not([type=checkbox], [type=radio], .plate)) {
+  inline-size: 100%; min-inline-size: 0;
+}
 .form input:not([type=radio]):not([type=checkbox]), .form select, .panel input:not([type=checkbox]), .panel select, .calendar input {
   border: 1px solid var(--edge); border-radius: 8px; background: var(--interactive); color: var(--text); padding: 8px 10px; max-width: 100%;
 }
@@ -221,7 +225,14 @@ footer { display: flex; justify-content: space-between; gap: 15px; color: var(--
 .chart small { font: 8px var(--mono); text-align: center; }
 .owner-prices { padding: 11px; border-radius: 9px; }
 .owner-prices h3 { margin-top: 14px; }
-.price-grid { grid-template-columns: repeat(auto-fit,minmax(142px,1fr)); align-items: end; }
+.price-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  gap: 14px 12px;
+  align-items: end;
+}
+.price-grid > :is(fieldset, .form-submit-row) { grid-column: 1 / -1; min-inline-size: 0; }
+.form-submit-row { margin-top: 2px; }
+.form-submit-row button { min-block-size: 42px; }
 .space-zone { margin-top: 17px; }
 .space-zone h3 { display: flex; align-items: center; gap: 7px; color: var(--gold); font-size: 14px; }
 .space-zone h3 svg { color: var(--ev); }

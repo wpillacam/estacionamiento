@@ -48,7 +48,7 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
     {error&&<p className="error" role="alert">{error}</p>}{status&&<p className="notice" role="status">{status}</p>}
     {!lot&&!error&&<p role="status">Cargando tarifas…</p>}{lot&&<>
     <details><summary>Plantillas rápidas</summary><div className="actions">{[['basic','Básica Ayacucho'],['premium','Centro Premium'],['moto','Solo Motos']].map(([template,label])=><button key={template} disabled={busy} onClick={()=>void save('template',{template})}>{label}</button>)}</div></details>
-    <div><h3>Tarifas base</h3><form key={version} className="form price-grid" onSubmit={e=>submit(e,'prices')}><label>Tarifa general por hora · S/<input name="tarifaGeneral" type="number" min="0" max="1000" step=".01" required defaultValue={lot.baseCents/100}/></label>{flags.map(([name,label],i)=><label key={name}>{label} · S/<input name={name} type="number" min="0" max="100000" step=".01" required={i<3} defaultValue={lot[name]??(i<2?lot.baseCents/100:i===2?0:undefined)}/></label>)}<button className="primary" disabled={busy}>Guardar tarifas</button></form></div>
+    <div><h3>Tarifas base</h3><form key={version} className="form price-grid" onSubmit={e=>submit(e,'prices')}><label>Tarifa general por hora · S/<input name="tarifaGeneral" type="number" min="0" max="1000" step=".01" required defaultValue={lot.baseCents/100}/></label>{flags.map(([name,label],i)=><label key={name}>{label} · S/<input name={name} type="number" min="0" max="100000" step=".01" required={i<3} defaultValue={lot[name]??(i<2?lot.baseCents/100:i===2?0:undefined)}/></label>)}<div className="actions form-submit-row"><button className="primary" disabled={busy}>Guardar tarifas</button></div></form></div>
     <h3>Espacios</h3><div className="bay-grid">{lot.spaces.map(s=><button className="bay" data-state={s.estado==='MANTENIMIENTO'?'maintenance':s.estado==='OCUPADO'?'occupied':s.estado==='RESERVADO'?'reserved':s.cargaEv?'ev':'free'} key={s.id} onClick={()=>setSpace(s)}><strong>{s.codigo}</strong><small>{s.estado.toLowerCase()}{s.cargaEv?' · EV':''}</small>{s.precioHoraOverride!==null&&<small className="mono">{sol(Math.round(Number(s.precioHoraOverride)*100))}/hr</small>}</button>)}</div><div className="actions"><button onClick={()=>setSpace(null)}>Agregar espacio</button></div>
     {space!==undefined&&<form key={space?.id??'new'} className="form price-grid" onSubmit={e=>submit(e,'space')}>
       <label>Código<input name="codigo" required maxLength={30} defaultValue={space?.codigo}/></label>
@@ -58,7 +58,7 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
       <label>Estado manual<SelectField name="estado" defaultValue={space?.estado}>{choices(['LIBRE','OCUPADO','RESERVADO','MANTENIMIENTO'])}</SelectField></label>
       <label className="inline"><input type="checkbox" name="cargaEv" defaultChecked={space?.cargaEv}/> Carga EV</label>
       <label>Precio individual por hora · S/<input name="precioHoraOverride" type="number" min="0" step=".01" placeholder="Usar reglas" defaultValue={space?.precioHoraOverride??''}/></label>
-      <button className="primary" disabled={busy}>Guardar espacio</button><button type="button" onClick={()=>setSpace(undefined)}>Cerrar</button>
+      <div className="actions form-submit-row"><button className="primary" disabled={busy}>Guardar espacio</button><button type="button" onClick={()=>setSpace(undefined)}>Cerrar</button></div>
     </form>}
     <h3>Reglas</h3>
     {lot.pricingRules.map(r=><div className="actions" key={r.id}><label className="inline"><input type="checkbox" role="switch" checked={r.estaActiva} disabled={busy} onChange={e=>void save('toggle',{id:r.id,estaActiva:e.target.checked})}/> {r.nombre}</label><small>{r.tipoPrecio.replaceAll('_',' ')} · {r.valor} · prioridad {r.prioridad}</small><button onClick={()=>setRule(r)}>Editar</button></div>)}
@@ -76,7 +76,7 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
       <label>Fecha inicial opcional<input name="inicio" type="datetime-local" defaultValue={rule?.fechaInicio?localInput(new Date(rule.fechaInicio)):''}/></label>
       <label>Fecha final opcional<input name="fin" type="datetime-local" defaultValue={rule?.fechaFin?localInput(new Date(rule.fechaFin)):''}/></label>
       <fieldset className="actions"><legend>Días (vacío para todos)</legend>{days.map(d=><label className="inline" key={d}><input type="checkbox" name="dias" value={d} defaultChecked={rule?.diasSemana.includes(d)}/>{d}</label>)}</fieldset>
-      <button className="primary" disabled={busy}>Guardar regla</button><button type="button" onClick={()=>setRule(undefined)}>Cerrar</button>
+      <div className="actions form-submit-row"><button className="primary" disabled={busy}>Guardar regla</button><button type="button" onClick={()=>setRule(undefined)}>Cerrar</button></div>
     </form>}
     <h3>Eventos</h3>
     {lot.events.map(event=><div className="actions" key={event.id}><label><input type="checkbox" role="switch" checked={event.estaActivo} disabled={busy} onChange={e=>void save('event-toggle',{id:event.id,estaActivo:e.target.checked})}/> {event.name} ×{event.multiplicador}</label><small>{displayTime(event.start)} — {displayTime(event.end)}</small></div>)}
@@ -84,12 +84,12 @@ export default function OwnerPrices({id,access,revision}:{id:string;access:strin
       <label>Nombre<input name="nombre" placeholder="Semana Santa" required/></label>
       <label>Inicio (Lima)<input name="inicio" type="datetime-local" required/></label><label>Fin (Lima)<input name="fin" type="datetime-local" required/></label>
       <label>Multiplicador<SelectField name="multiplicador"><option value="2">Cobrar el doble</option><option value="1.5">Cobrar +50 %</option></SelectField></label>
-      <button className="primary" disabled={busy}>Crear evento</button>
+      <div className="actions form-submit-row"><button className="primary" disabled={busy}>Crear evento</button></div>
     </form></details>
     <details><summary>Simular precio</summary>{lot.spaces.length?<form className="form price-grid" onSubmit={e=>void simulate(e)}>
       <label>Espacio<SelectField name="space">{lot.spaces.map(s=><option value={s.id} key={s.id}>{s.codigo} · {s.tipo.toLowerCase()} · {s.techo.replaceAll('_',' ').toLowerCase()}</option>)}</SelectField></label>
       <label>Inicio (Lima)<input name="inicio" type="datetime-local" required defaultValue={localInput(Date.now()+86400000).slice(0,10)+'T08:00'}/></label>
-      <label>Horas<input name="hours" type="number" min="1" max="24" defaultValue="2" required/></label><button className="primary">Calcular</button>
+      <label>Horas<input name="hours" type="number" min="1" max="24" defaultValue="2" required/></label><div className="actions form-submit-row"><button className="primary">Calcular</button></div>
     </form>:<p>Agrega un espacio para simular su tarifa.</p>}
     {quote&&<><p className="notice">Estacionamiento {sol(quote.precioTotal*100)} · Total con comisión {sol(quote.totalCents)}</p><ul className="pricing-steps">{quote.desglose.map(step=><li key={step}>{step}</li>)}</ul></>}</details>
     <details onToggle={e=>setAudit(e.currentTarget.open)}><summary>Historial de precios</summary>{!data.audit.length&&<p>Sin reservas por espacio registradas.</p>}
