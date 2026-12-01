@@ -54,6 +54,7 @@ function App(){
   const [lotQuery,setLotQuery]=useState('');
   const [start,setStart]=useState(''),[duration,setDuration]=useState(1),[max,setMax]=useState(30),[walk,setWalk]=useState(5),[tags,setTags]=useState<string[]>([]);
   const [selected,setSelected]=useState<string>(),[mode,setMode]=useState<'detail'|'checkout'|'monthly'>('detail'),[coupon,setCoupon]=useState('');
+  const [showCoupon,setShowCoupon]=useState(false);
   const [booking,setBooking]=useState<Booking|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[searchError,setSearchError]=useState(''),[remoteError,setRemoteError]=useState('');
   const [revision,setRevision]=useState(0),[firstLoaded,setFirstLoaded]=useState(false);
   const {pass,car,monthly,savePass,saveCar,saveMonthly}=useSession();
@@ -111,7 +112,7 @@ function App(){
     api<NonNullable<typeof spaceData>>('/space-pricing/'+selected+'/spaces?'+new URLSearchParams(dates()),{signal:ctrl.signal}).then(data=>{setSpaceData(data);setSpaceError('');}).catch(e=>{if(!ctrl.signal.aborted)setSpaceError(message(e));});
     return()=>ctrl.abort();
   },[selected,start,duration,revision]);
-  const select=(item:Lot)=>{setSelected(item.id);setMode('detail');setSpaceId(undefined);setSpaceData(undefined);setSpaceError('');setError('');};
+  const select=(item:Lot)=>{setSelected(item.id);setMode('detail');setCoupon('');setShowCoupon(false);setSpaceId(undefined);setSpaceData(undefined);setSpaceError('');setError('');};
   function search(e:FormEvent){
     e.preventDefault();
     const term=query.trim(), normalized=clean(term);
@@ -136,11 +137,13 @@ function App(){
   }
   async function checkout(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!lot)return;
-    const form=Object.fromEntries(new FormData(e.currentTarget)),signature=JSON.stringify({form,start,duration,id:lot.id,spaceId,total:chosen?.quote.totalCents});
+    const fields=new FormData(e.currentTarget);
+    const form={...Object.fromEntries(fields),coupon:coupon.trim()||undefined};
+    const signature=JSON.stringify({form,start,duration,id:lot.id,spaceId,total:chosen?.quote.totalCents});
     if(pending.current?.signature!==signature)pending.current={signature,requestKey:key(),...dates()};
     const {requestKey,start:from,end}=pending.current;
     await run(async()=>{
-      const next=await api<Booking>('/reservations/guest',post({...form,lotId:lot.id,parkingSpaceId:spaceId,expectedTotalCents:chosen?.quote.totalCents,requestKey,start:from,end,coupon:form.coupon||undefined}));
+      const next=await api<Booking>('/reservations/guest',post({...form,lotId:lot.id,parkingSpaceId:spaceId,expectedTotalCents:chosen?.quote.totalCents,requestKey,start:from,end}));
       savePass({id:next.id,token:next.token??requestKey});setBooking(next);pending.current=null;setSelected(undefined);navTo('Mi reserva');
     });
     setRevision(n=>n+1);
@@ -200,7 +203,7 @@ function App(){
   </section>}
   {view==='Mi carro'&&<section className="panel"><div className="eyebrow">UBICACIÓN GUARDADA</div><h1>¿Dónde dejé mi carro?</h1>{screenError}{car?<><div className="car-map"><Suspense fallback={fallback}><MapView target={car}/></Suspense></div><div className="actions"><a className="primary" href={nav(car.lat,car.lng)} target="_blank" rel="noreferrer">Ir caminando</a><label className="file">Añadir foto<input type="file" accept="image/*" onChange={e=>photo(e.target.files?.[0])}/></label></div>{car.photo&&<img className="car-photo" alt="Lugar donde estacionaste" src={car.photo}/>}</>:<p>Guarda la ubicación desde tu reserva al registrar el ingreso.</p>}</section>}
   </main>}
-  {view==='Buscar'&&lot&&<div className="overlay" onClick={()=>setSelected(undefined)}><section className="dialog" role="dialog" aria-modal="true" aria-label={lot.name} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(undefined)} aria-label="Cerrar"><X size={20} strokeWidth={1.75} aria-hidden="true"/></button><div className="eyebrow">{mode==='checkout'?'RESERVA COMO INVITADO':mode==='monthly'?'PLAN PARA TRABAJADORES':'DETALLE DE COCHERA'}</div><h2>{lot.name}</h2><p>{lot.address} · {lot.walking} min a pie (estimado)</p>{screenError}
+  {view==='Buscar'&&lot&&<div className="overlay" onClick={()=>setSelected(undefined)}><section className="dialog" role="dialog" aria-modal="true" aria-label={lot.name} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(undefined)} aria-label="Cerrar"><X size={20} strokeWidth={1.75} aria-hidden="true"/></button><div className="eyebrow">{mode==='checkout'?'RESERVA COMO INVITADO':mode==='monthly'?'PLAN PARA TRABAJADORES':'DETALLE DE COCHERA'}</div><h2>{lot.name}</h2><p>{lot.address} · {lot.walking} min a pie (estimado)</p>{mode!=='checkout'&&screenError}
   {mode==='detail'&&spaceError&&<p className="error" role="alert">{spaceError} <button onClick={()=>setRevision(n=>n+1)}>Reintentar</button></p>}
   {mode==='detail'&&spaceGroups&&zones.map(zone=>{
     const groups=Object.entries(spaceGroups).filter(([key])=>key.startsWith(zone.id+'|'));
@@ -214,7 +217,7 @@ function App(){
   {mode==='detail'&&spaceData?.events.map(event=><p className="notice" key={event.id}>{event.name} · Precio especial activo</p>)}
   {mode!=='monthly'&&price&&(chosen||spaceData?.spaces.length===0)&&<><p><strong>{lot.available} cupos</strong> · {lot.live?'Conteo del sensor actualizado':'Sensor sin lectura en vivo'}</p>{chosen?<><p>Espacio {chosen.codigo} · {duration} h × {sol(Math.round(chosen.quote.precioPorHora*100))}/hora</p><ul className="pricing-steps">{chosen.quote.desglose.map(step=><li key={step}>{step}</li>)}</ul></>:<p>{price.labels.join(' · ')}</p>}{lot.prediction!==null&&<p className="notice">Ocupación típica a esta hora: {lot.prediction}%. {lot.prediction>=80?'Reserva con anticipación.':''}</p>}<dl className="breakdown"><div><dt>Estacionamiento</dt><dd>{sol(price.baseCents)}</dd></div><div><dt>Comisión (12%)</dt><dd>{sol(price.feeCents)}</dd></div><div><dt>Total</dt><dd>{sol(price.totalCents)}</dd></div></dl></>}
   {mode==='detail'&&<><div className="actions">{spaceData?.spaces.length===0&&<button className="primary" disabled={!lot.available} onClick={()=>setMode('checkout')}>Reservar espacio</button>}{lot.monthlyPlan&&<button onClick={()=>setMode('monthly')}>Plan mensual · {sol(lot.monthlyPlan.priceCents)}</button>}</div><a href={nav(lot.lat,lot.lng)} target="_blank" rel="noreferrer">Ver ruta a pie</a></>}
-  {mode==='checkout'&&<form onSubmit={checkout} className="form"><label>Celular<input name="phone" type="tel" autoComplete="tel" placeholder="987654321" required/></label><label>Placa<input className="plate" name="plate" placeholder="W4R-892" required/></label><fieldset className="payment-field"><legend>Medio de pago · demostración</legend><div className="payment-grid">{payments.map(({value,title,Icon})=><label key={value}><input type="radio" name="method" value={value} defaultChecked={value==='YAPE'}/><span><Icon size={17} strokeWidth={1.75} aria-hidden="true"/>{title}</span></label>)}</div></fieldset><label>Cupón (opcional)<input name="coupon" value={coupon} onChange={e=>setCoupon(e.target.value)}/></label><button className="primary" disabled={busy||!!spaceId&&!chosen?.available}>Continuar al pago <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true"/></button></form>}
+  {mode==='checkout'&&<form onSubmit={checkout} className="form"><label>Celular<input name="phone" type="tel" autoComplete="tel" placeholder="987654321" required/></label><label>Placa<input className="plate" name="plate" placeholder="W4R-892" required/></label><fieldset className="payment-field"><legend>Medio de pago · demostración</legend><div className="payment-grid">{payments.map(({value,title,Icon})=><label key={value}><input type="radio" name="method" value={value} defaultChecked={value==='YAPE'}/><span><Icon size={17} strokeWidth={1.75} aria-hidden="true"/>{title}</span></label>)}</div></fieldset>{(showCoupon||coupon)?<><label>Cupón (opcional)<input name="coupon" autoComplete="off" autoCapitalize="none" spellCheck={false} value={coupon} onChange={e=>setCoupon(e.target.value)}/></label><div className="actions checkout-coupon"><button type="button" onClick={()=>{setCoupon('');setShowCoupon(false);setError('');}}>Quitar cupón</button></div></>:<div className="actions checkout-coupon"><button type="button" onClick={()=>setShowCoupon(true)}>Agregar cupón (opcional)</button></div>}{screenError}<button className="primary" disabled={busy||!!spaceId&&!chosen?.available}>Continuar al pago <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true"/></button></form>}
   {mode==='monthly'&&<form className="form" onSubmit={e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{const m=await api<Monthly>('/monthly/'+lot.id,post(data));saveMonthly(m);setSelected(undefined);navTo('Mi reserva');});}}><p>Lunes a viernes de 8:00 a 18:00 · Espacio asignado · {sol(lot.monthlyPlan?.priceCents??18000)} por 30 días.</p><label>Celular<input name="phone" type="tel" required/></label><label>Placa<input className="plate" name="plate" placeholder="W4R-892" required/></label><button className="primary" disabled={busy}>Contratar plan simulado</button></form>}
   </section></div>}
   </div>;
