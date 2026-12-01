@@ -24,8 +24,16 @@ export function parse<T extends z.ZodTypeAny>(schema: T, value: unknown): z.outp
 export function authorized(key: string | undefined, expected: string | undefined) {
   if (!expected || !key || !timingSafeEqual(Buffer.from(hash(key)), Buffer.from(hash(expected)))) throw new UnauthorizedException('Credencial inválida');
 }
+export async function lockLotRow(tx: Prisma.TransactionClient, id: string, ownerId?: string) {
+  // El pool por transacción no garantiza el search_path de la sesión anterior.
+  const connection = process.env.DATABASE_URL;
+  const schema = (connection ? new URL(connection).searchParams.get('schema') : null) ?? 'public';
+  const table = Prisma.raw('"' + schema.replaceAll('"', '""') + '"."ParkingLot"');
+  const owner = ownerId ? Prisma.sql`AND "ownerId" = ${ownerId}` : Prisma.empty;
+  await tx.$queryRaw`SELECT id FROM ${table} WHERE id = ${id} ${owner} FOR UPDATE`;
+}
 export async function lock(tx: Prisma.TransactionClient, id: string) {
-  await tx.$queryRaw`SELECT id FROM "ParkingLot" WHERE id = ${id} FOR UPDATE`;
+  await lockLotRow(tx,id);
   const lot = await tx.parkingLot.findUnique({where:{id},include:{sensor:true,monthlyPlan:true}});
   if (!lot?.published) throw new NotFoundException('Cochera no disponible');
   return lot;

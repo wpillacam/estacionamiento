@@ -1,7 +1,7 @@
 import { Body, ConflictException, Controller, Get, Headers, Injectable, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { CommercialStatus, Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { authorized, count, date, Db, ensure, hash, parse, phone, secret } from './domain';
+import { authorized, count, date, Db, ensure, hash, lockLotRow, parse, phone, secret } from './domain';
 
 @Injectable()
 export class OwnerAccess {
@@ -115,7 +115,7 @@ export class PlatformController {
     if(!lotId)return this.db.parkingLot.create({data:{...data,ownerId:owner.ownerId}});
     return this.db.$transaction(async tx=>{
       // El mismo bloqueo protege las altas de plazas y las reservas de esta cochera.
-      await tx.$queryRaw`SELECT id FROM "ParkingLot" WHERE id = ${lotId} AND "ownerId" = ${owner.ownerId} FOR UPDATE`;
+      await lockLotRow(tx,lotId,owner.ownerId);
       const lot=await tx.parkingLot.findFirst({where:{id:lotId,ownerId:owner.ownerId},include:{monthlyPlan:true,_count:{select:{spaces:true}}}});
       if(!lot)throw new NotFoundException('Cochera inexistente para este cliente');
       ensure(data.capacity>=count(lot),'La capacidad es menor que la ocupación actual');

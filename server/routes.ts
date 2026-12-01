@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, Headers, NotFoundException, Param, Post,
 import { WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server } from 'socket.io';
 import { z } from 'zod';
-import { active, authorized, checkout, count, Db, Direction, ensure, hash, hour, interval, live, local, lock, minute, Parking, parse, phone, plate, secret, walking, date } from './domain';
+import { active, authorized, checkout, count, Db, Direction, ensure, hash, hour, interval, live, local, lock, lockLotRow, minute, Parking, parse, phone, plate, secret, walking, date } from './domain';
 import { bookingSpace, PricingService, spaceFree } from './space-pricing';
 import { OwnerAccess } from './platform';
 
@@ -17,7 +17,7 @@ export class Updates {
     await this.db.$transaction(async tx=>{
       const expired=await tx.reservation.findMany({where:{status:'PENDING',holdUntil:{lte:now}},select:{id:true,lotId:true},orderBy:[{lotId:'asc'},{id:'asc'}],take:100});
       for(const item of expired){
-        await tx.$queryRaw`SELECT id FROM "ParkingLot" WHERE id = ${item.lotId} FOR UPDATE`;
+        await lockLotRow(tx,item.lotId);
         const changed=await tx.reservation.updateMany({where:{id:item.id,status:'PENDING',holdUntil:{lte:now}},data:{status:'CANCELLED'}});
         if(!changed.count) continue;
         await tx.payment.updateMany({where:{reservationId:item.id,status:'PENDING'},data:{status:'VOID'}});

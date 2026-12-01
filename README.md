@@ -102,7 +102,7 @@ Para preparar una visita, consulta el [manual comercial con capturas](Manual%20c
 
 ## Despliegue en Vercel con Supabase
 
-Vercel sirve el frontend de Vite y enruta las solicitudes de /api a una función NestJS. En el entorno Production del proyecto, configura el secreto WARIPARK_DATABASE_URL con la conexión PostgreSQL de Supabase. Usa Session pooler en el puerto 5432 con SSL y agrega schema=waripark a los parámetros de la URL para mantener las tablas de aplicación fuera del esquema público. Guarda el valor solo en el entorno del servidor.
+Vercel sirve el frontend de Vite y enruta las solicitudes de /api a una función NestJS. En Production configura `WARIPARK_DATABASE_URL` con el Session pooler de Supabase en el puerto 5432, SSL y el parámetro `schema=waripark`. La compilación usa esa conexión para las migraciones. En ejecución, la función usa el Transaction pooler del mismo host en el puerto 6543 con `pgbouncer=true` y una conexión por instancia de Prisma de forma predeterminada. Guarda la URL solo en el entorno del servidor.
 
 Cada compilación de producción con ese secreto aplica las migraciones de Prisma pendientes. La base se inicializa con sus tablas y sin datos de demostración. Si se necesita inventario ficticio para probar, cárgalo explícitamente en un entorno de demo. Configura OWNER_KEY y ADMIN_KEY como secretos independientes para habilitar los paneles correspondientes.
 
