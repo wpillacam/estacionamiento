@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ParkingLot, ParkingSpace, Prisma, PriceType, SpaceLocation, SpaceRoof, SpaceState, SpaceType } from '@prisma/client';
 import { z } from 'zod';
-import { date, Db, ensure, hour, local, minute } from './domain';
+import { date, Db, ensure, hour, local, minute, Parking } from './domain';
 
 const money=z.number().finite().min(0).max(100000);
 const clock=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
@@ -31,6 +31,17 @@ export function spaceFree(tx:Prisma.TransactionClient,space:ParkingSpace,start:D
   return tx.reservation.count({where:{parkingSpaceId:space.id,id:exclude?{not:exclude}:undefined,start:{lt:end},end:{gt:start},OR:[
     {status:{in:['CONFIRMED','CHECKED_IN']}},{status:'PENDING',holdUntil:{gt:new Date()}}
   ]}}).then(n=>n===0);
+}
+
+export async function bookingSpace(
+  parking:Parking,tx:Prisma.TransactionClient,lot:ParkingLot & {monthlyPlan?:{spots:number}|null},
+  start:Date,end:Date,spaceId?:string
+){
+  ensure(await parking.spaces(tx,lot,start,end)>0,'Sin cupo para ese horario');
+  if(!spaceId)return null;
+  const space=await tx.parkingSpace.findFirst({where:{id:spaceId,parkingLotId:lot.id}});
+  ensure(space&&await spaceFree(tx,space,start,end),'Ese espacio ya no está libre');
+  return space;
 }
 
 @Injectable()

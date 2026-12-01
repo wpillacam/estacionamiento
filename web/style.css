@@ -224,6 +224,50 @@ footer { display: flex; justify-content: space-between; gap: 15px; color: var(--
   padding: 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--interactive);
 }
 .owner-reservations li > span { display: grid; gap: 3px; }
+.owner-board { min-width: 0; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); }
+.board-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+.board-head .actions { margin: 0; }
+.board-date { display: inline-flex; align-items: center; gap: 6px; }
+.board-summary, .board-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.board-summary span, .board-legend span {
+  padding: 6px 9px; border: 1px solid var(--edge); border-radius: 8px; font-size: 12px; background: var(--interactive);
+}
+.board-summary b { margin-left: 4px; font-family: var(--mono); }
+.owner-board [data-state="LIBRE"] { --board-tone: #6ee7b7; --board-fill: #102622; }
+.owner-board [data-state="RESERVADO"] { --board-tone: #fcd34d; --board-fill: #443412; }
+.owner-board [data-state="OCUPADO"] { --board-tone: #fda4af; --board-fill: #481c29; }
+.owner-board [data-state="MANTENIMIENTO"] { --board-tone: #d4d4d8; --board-fill: #302e35; }
+.board-summary [data-state], .board-legend [data-state], .board-row small[data-state], .board-unassigned button[data-state] {
+  color: var(--board-tone); background: var(--board-fill);
+}
+.board-note { font-size: 12px; }
+.board-scroll { overflow: auto; border: 1px solid var(--edge); border-radius: 9px; }
+.board-grid { --board-slot: 65px; --board-label: 112px; width: calc(var(--board-label) + 24 * var(--board-slot)); }
+.board-row { display: grid; grid-template-columns: var(--board-label) 1fr; border-bottom: 1px solid var(--edge); }
+.board-row > :first-child {
+  position: sticky; left: 0; z-index: 3; display: grid; align-content: center; gap: 4px;
+  padding: 7px 9px; background: var(--panel); border-right: 1px solid var(--edge);
+}
+.board-row small[data-state] { width: fit-content; padding: 2px 4px; border-radius: 3px; }
+.board-hours > div { display: grid; grid-template-columns: repeat(24, 1fr); }
+.board-hours span, .board-hours strong { padding: 8px 5px; font: 650 11px var(--mono); text-align: center; }
+.board-track {
+  min-height: 57px; position: relative;
+  background: repeating-linear-gradient(to right, transparent 0 calc(var(--board-slot) - 1px), var(--edge) calc(var(--board-slot) - 1px) var(--board-slot)), var(--board-fill);
+}
+.board-block {
+  position: absolute; top: 5px; bottom: 5px; z-index: 1; display: grid; align-content: center;
+  border: 1px solid var(--board-tone); border-radius: 6px; overflow: hidden;
+  background: var(--board-fill); color: var(--board-tone); font: 700 10px var(--mono); text-align: center;
+}
+.board-block small { color: inherit; font-size: 9px; }
+.board-block:focus-visible { z-index: 4; outline-offset: -2px; }
+.board-now { position: absolute; top: 0; bottom: 0; z-index: 2; width: 2px; background: var(--gold); pointer-events: none; }
+.board-manual, .board-detail { border: 1px solid var(--edge); border-radius: 9px; padding: 12px; margin: 12px 0; }
+.board-manual > :is(h4,p) { grid-column: 1 / -1; }
+.board-detail { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.board-unassigned { margin-top: 12px; }
+.owner-board .notice button { text-decoration: underline; text-underline-offset: 3px; }
 .earnings { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .earnings div { min-width: 92px; background: var(--interactive); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 12px; }
 .earnings small,.earnings b { display: block; }

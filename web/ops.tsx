@@ -1,9 +1,10 @@
 import SelectField from './select-field';
-import {useEffect,useState,type FormEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type FormEvent} from 'react';
 import MapView,{Heat} from './map';
 import OwnerPrices from './owner-prices';
 import {api,destinations,displayTime,iso,localInput,message,post,sol} from './shared';
 
+const OwnerBoard=lazy(()=>import('./owner-board'));
 const reservationLabels={
   PENDING:'Pendiente de pago', CONFIRMED:'Confirmada', CHECKED_IN:'Ingreso registrado',
   CANCELLED:'Cancelada', GUARANTEE:'Garantía aplicada', EXPIRED:'Retención vencida'
@@ -11,7 +12,7 @@ const reservationLabels={
 type OwnerReservation={id:string;plate:string;start:string;end:string;holdUntil:string;createdAt:string;status:keyof typeof reservationLabels;parkingSpace:{codigo:string}|null};
 type Owner={notices:{id:string;body:string}[];lots:{id:string;name:string;capacity:number;published:boolean;holdMinutes:number;reservations:OwnerReservation[];occupied:number;live:boolean;lastSeen:string|null;earnings:number[];hours:{localHour:number;_avg:{occupancy:number|null}}[];peakMorningFrom:number;peakMorningTo:number;peakEveningFrom:number;peakEveningTo:number}[]};
 const ownerActions=[
-  ['prices','Precios y tarifas'],['retention','Retención de reserva'],['peak','Horas pico'],['event','Tarifa de evento'],
+  ['board','Tablero de aforo'],['prices','Precios y tarifas'],['retention','Retención de reserva'],['peak','Horas pico'],['event','Tarifa de evento'],
   ['offer','Promoción del 30%'],['adjust','Corregir conteo'],['pass','Validar pase']
 ] as const;
 type OwnerAction=typeof ownerActions[number][0];
@@ -27,7 +28,7 @@ export default function Ops({city,revision}:{city:boolean;revision:number}){
     (city?api<Heat[]>('/ops/city?hour='+hour,{headers:{'x-ops-key':key},signal:signal.signal}).then(setHeat):api<Owner>('/ops/owner',{headers:{'x-ops-key':key},signal:signal.signal}).then(setOwner)).then(()=>setError('')).catch(e=>{if(!signal.signal.aborted)setError(message(e));});
     return()=>signal.abort();
   },[key,city,hour,revision,reload]);
-  async function submit(e:FormEvent<HTMLFormElement>,id:string,action:Exclude<OwnerAction,'prices'>){
+  async function submit(e:FormEvent<HTMLFormElement>,id:string,action:Exclude<OwnerAction,'prices'|'board'>){
     e.preventDefault();setBusy(true);setError('');setNotice('');
     const fields:Fields=Object.fromEntries(new FormData(e.currentTarget));
     try{
@@ -51,21 +52,24 @@ export default function Ops({city,revision}:{city:boolean;revision:number}){
     {city&&key&&<><div className="actions"><label>Hora de Ayacucho <SelectField value={hour} onChange={e=>setHour(+e.target.value)}>{Array.from({length:24},(_,h)=><option key={h} value={h}>{hourLabel(h)}</option>)}</SelectField></label><button onClick={()=>void csv()}>Descargar reporte CSV</button></div><div className="car-map"><MapView target={destinations[0]} heat={heat}/></div><p>Promedio de los últimos 30 días · Verde hasta 45%, ámbar hasta 75%, rojo por encima de 75%.</p>{!heat.length&&<p>Sin lecturas registradas a esta hora.</p>}</>}
     {!city&&owner&&<>{owner.notices.map(n=><p className="notice" key={n.id}>{n.body}</p>)}{!owner.lots.length&&<p className="notice">Esta clave todavía no tiene cocheras. Pide a Administración que asigne el local a tu cuenta.</p>}
     {owner.lots.map(l=>{
-      const action=actions[l.id]??'prices';
+      const action=actions[l.id]??'board';
       return <article key={l.id} className="owner-lot"><h2>{l.name}</h2><p>{l.capacity-l.occupied} libres de {l.capacity} · {l.live?'Sensor activo':'Sensor sin lectura en vivo'}{l.lastSeen&&' · '+displayTime(l.lastSeen)}</p>
     <div className="earnings">{l.earnings.map((n,i)=><div key={i}><small>{['Hoy','Semana','Mes'][i]}</small><b>{sol(n)}</b></div>)}</div>
-    <section className="owner-reservations" aria-label={'Reservas recientes de '+l.name}>
-      <div className="actions"><h3>Reservas recientes</h3><button type="button" onClick={()=>setReload(n=>n+1)}>Actualizar reservas</button></div>
+    <details className="owner-reservations" aria-label={'Reservas recientes de '+l.name}>
+      <summary>Reservas recientes</summary>
+      <div className="actions"><button type="button" onClick={()=>setReload(n=>n+1)}>Actualizar reservas</button></div>
       {l.reservations.length?<ul>{l.reservations.map(r=><li key={r.id}>
         <span><strong className="plate">{r.plate}</strong>{r.parkingSpace&&<small>Plaza {r.parkingSpace.codigo}</small>}</span>
         <span><strong>{reservationLabels[r.status]}</strong><small>{displayTime(r.start)} a {displayTime(r.end)}</small></span>
         <small>{r.status==='PENDING'?'Retenida hasta '+displayTime(r.holdUntil):'Registrada '+displayTime(r.createdAt)}</small>
       </li>)}</ul>:<p>Todavía no hay reservas registradas para esta cochera.</p>}
-    </section>
+    </details>
     {l.published?<><div className="owner-tools" role="group" aria-label={'Gestión de '+l.name}>
       {ownerActions.map(([value,label])=><button key={value} type="button" disabled={busy} aria-pressed={action===value} onClick={()=>{setActions(prev=>({...prev,[l.id]:value}));setError('');setNotice('');}}>{label}</button>)}
     </div>
-    {action==='prices'?<OwnerPrices id={l.id} access={key} revision={revision}/>:(
+    {action==='board'?<Suspense fallback={<p>Cargando tablero…</p>}><OwnerBoard id={l.id} access={key} revision={revision+reload}
+      onChange={()=>setReload(n=>n+1)} onConfigure={()=>setActions(prev=>({...prev,[l.id]:'prices'}))}/></Suspense>:
+      action==='prices'?<OwnerPrices id={l.id} access={key} revision={revision}/>:(
     <form key={action} className="form owner-task" onSubmit={e=>void submit(e,l.id,action)}>
     {action==='retention'&&<><label>Minutos de retención<input name="holdMinutes" type="number" min="1" max="30" step="1" defaultValue={l.holdMinutes} required/></label><p>La plaza queda apartada mientras el conductor completa el pago. Este ajuste se aplica a las nuevas reservas.</p></>}
     {action==='adjust'&&<label>Vehículos dentro<input name="occupied" type="number" min="0" max={l.capacity} defaultValue={l.occupied} required/></label>}

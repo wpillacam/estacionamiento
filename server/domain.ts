@@ -41,7 +41,7 @@ export function hoursValid(lot: ParkingLot, start: Date, end: Date) {
   return first.toISOString().slice(0,10) === last.toISOString().slice(0,10) &&
     first.getUTCHours() >= lot.openHour && last.getUTCHours() < lot.closeHour;
 }
-const active = (now: Date): Prisma.ReservationWhereInput => ({OR:[
+export const active = (now: Date): Prisma.ReservationWhereInput => ({OR:[
   {status:{in:['CONFIRMED','CHECKED_IN']}}, {status:'PENDING',holdUntil:{gt:now}}
 ]});
 

@@ -2,8 +2,8 @@ import { Body, Controller, Get, Header, Headers, NotFoundException, Param, Post,
 import { WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server } from 'socket.io';
 import { z } from 'zod';
-import { authorized, checkout, count, Db, Direction, ensure, hash, hour, interval, live, local, lock, minute, Parking, parse, phone, plate, secret, walking, date } from './domain';
-import { PricingService, spaceFree } from './space-pricing';
+import { active, authorized, checkout, count, Db, Direction, ensure, hash, hour, interval, live, local, lock, minute, Parking, parse, phone, plate, secret, walking, date } from './domain';
+import { bookingSpace, PricingService, spaceFree } from './space-pricing';
 import { OwnerAccess } from './platform';
 
 @WebSocketGateway()
@@ -130,9 +130,7 @@ export class ReservationController {
         return this.parking.reservation(tx,existing.id,token);
       }
       ensure(+start>=Date.now()-minute&&+start<=Date.now()+365*24*hour,'Fecha de inicio inválida');
-      ensure(await this.parking.spaces(tx,lot,start,end)>0,'Sin cupo para ese horario');
-      const space=input.parkingSpaceId?await tx.parkingSpace.findFirst({where:{id:input.parkingSpaceId,parkingLotId:lot.id}}):null;
-      if(input.parkingSpaceId) ensure(space&&await spaceFree(tx,space,start,end),'Ese espacio ya no está libre');
+      const space=await bookingSpace(this.parking,tx,lot,start,end,input.parkingSpaceId);
       const detail=space?await this.pricing.calculate(tx,lot,space,start,(+end-+start)/hour):null;
       const quote=detail??await this.parking.quote(tx,lot,start,end);
       if(input.expectedTotalCents!==undefined) ensure(quote.totalCents===input.expectedTotalCents,'El precio cambió. Revisa la cotización actualizada.');
@@ -211,8 +209,38 @@ export class ReservationController {
 
 @Controller('ops')
 export class OwnerController {
-  constructor(private parking:Parking,private updates:Updates,private access:OwnerAccess){}
+  constructor(private parking:Parking,private updates:Updates,private access:OwnerAccess,private pricing:PricingService){}
   private get db(){return this.parking.db;}
+  @Get('owner/:id/board')
+  async board(@Headers('x-ops-key') key:string,@Param('id') id:string,@Query('day') rawDay:unknown){
+    const ownerId=await this.access.ownerId(key);
+    const day=parse(z.string().regex(/^\d{4}-\d{2}-\d{2}$/),rawDay);
+    const from=new Date(day+'T00:00:00-05:00');
+    ensure(Number.isFinite(+from)&&local(from).toISOString().slice(0,10)===day,'Fecha inválida');
+    const to=new Date(+from+24*hour),now=new Date();
+    const lot=await this.db.parkingLot.findFirst({where:{id,ownerId,published:true},include:{
+      monthlyPlan:{select:{spots:true}},sensor:{select:{lastSeen:true,synchronized:true}},
+      spaces:{select:{id:true,codigo:true,estado:true},orderBy:{codigo:'asc'}}
+    }});
+    if(!lot)throw new NotFoundException('Cochera no disponible');
+    const bookings=await this.db.reservation.findMany({
+      where:{...active(now),lotId:id,start:{lt:to},end:{gt:from}},
+      orderBy:[{start:'asc'},{id:'asc'}],
+      select:{id:true,parkingSpaceId:true,plate:true,start:true,end:true,holdUntil:true,status:true}
+    });
+    const current=bookings.filter(b=>+b.start-(b.status==='CHECKED_IN'?10*minute:0)<=+now&&+b.end>+now);
+    const today=now>=from&&now<to;
+    const nextMinute=new Date(+now+minute);
+    const busySpaces=new Set(bookings.filter(b=>b.start<nextMinute&&b.end>now).map(b=>b.parkingSpaceId));
+    const numberedFree=lot.spaces.filter(s=>s.estado==='LIBRE'&&!busySpaces.has(s.id)).length;
+    const generalFree=today?await this.parking.spaces(this.db,lot,now,nextMinute):0;
+    return {from,to,now,spaces:lot.spaces,bookings,capacity:lot.capacity,monthlySpots:lot.monthlyPlan?.spots??0,
+      sensorLive:live(lot.sensor),physicalCount:count(lot),openHour:lot.open24?0:lot.openHour,closeHour:lot.open24?24:lot.closeHour,
+      current:today?{free:lot.spaces.length?Math.min(generalFree,numberedFree):generalFree,
+        reserved:current.filter(b=>b.status!=='CHECKED_IN').length,
+        checkedIn:current.filter(b=>b.status==='CHECKED_IN').length}:null
+    };
+  }
   @Get('owner')
   async dashboard(@Headers('x-ops-key') key:string){
     const ownerId=await this.access.ownerId(key), now=new Date(), localTime=local(now);
@@ -243,6 +271,36 @@ export class OwnerController {
     const result=await this.db.$transaction(async tx=>{
       const lot=await lock(tx,id);
       ensure(lot.ownerId===ownerId,'Cochera sin acceso');
+      if(action==='manual-booking'){
+        const {start,end}=parse(interval,body);
+        const input=parse(z.object({phone,plate,parkingSpaceId:z.string().uuid().optional(),requestKey:z.string().uuid()}),body);
+        const manageHash=hash('manual:'+ownerId+':'+id+':'+input.requestKey);
+        const prior=await tx.reservation.findUnique({where:{manageHash},select:{id:true,parkingSpaceId:true,start:true,end:true,phone:true,plate:true}});
+        if(prior){
+          ensure(prior.parkingSpaceId===(input.parkingSpaceId??null)&&+prior.start===+start&&+prior.end===+end&&prior.phone===input.phone&&prior.plate===input.plate,'La solicitud ya corresponde a otra reserva');
+          return {id:prior.id};
+        }
+        ensure(+start>=Date.now()-minute&&+start<=Date.now()+365*24*hour,'Fecha de inicio inválida');
+        ensure(input.parkingSpaceId||!(await tx.parkingSpace.count({where:{parkingLotId:id}})),'Selecciona una plaza');
+        const space=await bookingSpace(this.parking,tx,lot,start,end,input.parkingSpaceId);
+        const detail=space?await this.pricing.calculate(tx,lot,space,start,(+end-+start)/hour):null;
+        const quote=detail??await this.parking.quote(tx,lot,start,end);
+        const record=await tx.reservation.create({data:{lotId:id,parkingSpaceId:space?.id,phone:input.phone,plate:input.plate,
+          start,end,holdUntil:new Date(),status:'CONFIRMED',manageHash,baseCents:quote.baseCents,feeCents:0,
+          payments:{create:{operation:'booking',method:'CASH',amountCents:quote.baseCents,commissionCents:0}}
+        },select:{id:true}});
+        if(detail&&space)await tx.priceHistory.create({data:{reservationId:record.id,parkingSpaceId:space.id,
+          precioBase:detail.precioBase,precioFinalHora:detail.precioPorHora,
+          reglasAplicadas:{reglas:detail.reglasAplicadas,desglose:detail.desglose},totalCobrado:0}});
+        return record;
+      }
+      if(action==='check-in'){
+        const {reservationId}=parse(z.object({reservationId:z.string().uuid()}),body);
+        const booking=await tx.reservation.findFirst({where:{id:reservationId,lotId:id},select:{status:true,start:true,end:true}});
+        if(booking?.status==='CHECKED_IN')return {status:booking.status};
+        ensure(booking?.status==='CONFIRMED'&&Date.now()>=+booking.start-10*minute&&Date.now()<+booking.end,'Reserva sin confirmar o fuera de horario');
+        return tx.reservation.update({where:{id:reservationId},data:{status:'CHECKED_IN'},select:{status:true}});
+      }
       if(action==='retention'){
         const data=parse(z.object({holdMinutes:z.number().int().min(1).max(30)}),body);
         return tx.parkingLot.update({where:{id},data,select:{holdMinutes:true}});
