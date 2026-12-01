@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{build/**,node_modules/.prisma/client/**}"
+      "includeFiles": "{build/**,node_modules/.prisma/client/**,scripts/supabase-runtime.cjs}"
     }
   },
   "rewrites": [
